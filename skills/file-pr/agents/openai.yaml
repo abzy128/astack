@@ -1,0 +1,4 @@
+interface:
+  display_name: "File PR"
+  short_description: "File a concise GitHub PR or GitLab MR"
+  default_prompt: "Use $file-pr to open a PR or MR for this branch."

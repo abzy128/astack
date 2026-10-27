@@ -1,0 +1,4 @@
+interface:
+  display_name: "Modernize"
+  short_description: "Rebase and reassess an aging PR, MR, or branch"
+  default_prompt: "Use $modernize to rebase this on its current base, check for conceptual conflicts, and tell me honestly whether it should stay open."

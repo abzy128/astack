@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""mr-wait: watch one GitLab merge request and print one line per real event.
+
+  mr-wait <mr> [--repo group/project] [--hostname host] [--until green|ready|any-change] [--interval 20]
+
+<mr> is an MR number (12 or !12) or MR URL. Without --repo and --hostname, the
+project comes from the URL or from the current checkout's origin remote.
+Stdout carries only events, one line each, so a monitor (Claude Code's Monitor
+tool) wakes the agent once per real event. Progress and errors that do not end
+the run go to stderr.
+
+--until
+  green       the head pipeline passed, or no pipeline runs for this branch
+              before merge (common: CI only runs on the target branch)
+  ready       green, no unresolved threads, no conflict or required rebase,
+              and no approvals left (default)
+  any-change  stop after the first poll that prints an event
+
+Exit codes
+  0  the --until condition is met, or the MR merged
+  1  the condition cannot be met without action: the pipeline failed, was
+     canceled, or waits on a manual job; the branch conflicts; the MR closed;
+     `ready` is blocked by threads, a rebase, or approvals; or GitLab stayed
+     unreachable
+  2  bad arguments, unknown MR, or another mr-wait already watches this MR
+
+Events
+  - a job failed (stage, name, link), or the pipeline waits on a manual job
+  - the head pipeline finished (one summary line)
+  - a new comment, thread, or thread reply from someone other than the MR
+    author or the glab user
+  - an approval
+  - the target branch moved and the new commits touch files in this MR
+  - merge status became conflict, need_rebase, or another blocking status
+  - the MR merged or closed
+
+State lives in ~/.local/state/mr-wait/. A lock makes a second watcher for the
+same MR exit at once. A state file lets a restarted watcher report what arrived
+while no watcher ran. The first run for an MR records what already exists and
+reports only what comes after.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, NoReturn
+from urllib.parse import quote
+
+STATE_DIR = Path.home() / ".local" / "state" / "mr-wait"
+STALE_STATE_SECONDS = 6 * 3600
+MAX_FAILED_POLLS = 10
+# Seconds a head may go without a pipeline before mr-wait decides none will run.
+NO_PIPELINE_GRACE = 90
+TRANSIENT = re.compile(
+    r"HTTP (5\d\d|429)|50[234]|429|rate limit|timed? ?out|connection (reset|refused)|EOF|"
+    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout",
+    re.IGNORECASE,
+)
+PENDING = {"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"}
+# Merge statuses that only say GitLab is still computing.
+COMPUTING = {"unchecked", "checking", "preparing", "approvals_syncing"}
+
+Json = dict[str, Any]
+
+
+class ApiError(Exception):
+    def __init__(self, message: str, transient: bool) -> None:
+        super().__init__(message)
+        self.transient = transient
+
+
+def log(message: str) -> None:
+    print(f"mr-wait: {message}", file=sys.stderr, flush=True)
+
+
+def fail(message: str, code: int = 2) -> NoReturn:
+    # Fatal messages go to stdout so a monitor shows the agent why it stopped.
+    print(f"mr-wait: {message}", flush=True)
+    sys.exit(code)
+
+
+def api(host: str, path: str) -> Any:
+    """GET a GitLab API path through glab. Retries transient failures with backoff."""
+    delay = 2
+    for attempt in range(5):
+        proc = subprocess.run(["glab", "api", "--hostname", host, path], capture_output=True, text=True)
+        transient = proc.returncode != 0 and bool(TRANSIENT.search(proc.stderr))
+        if proc.returncode == 0:
+            try:
+                return json.loads(proc.stdout)
+            except ValueError:
+                raise ApiError(f"glab api {path}: not JSON", True)
+        lines = [line.strip() for line in proc.stderr.strip().splitlines() if line.strip()]
+        message = lines[-1] if lines else f"glab exited {proc.returncode}"
+        if not transient or attempt == 4:
+            raise ApiError(f"{path}: {message}", transient)
+        log(f"glab api {path}: {message}; retry in {delay}s")
+        time.sleep(delay)
+        delay *= 2
+    raise AssertionError("unreachable")
+
+
+def snippet(body: str, limit: int = 100) -> str:
+    text = re.sub(r"\s+", " ", re.sub(r"<!--.*?-->", " ", body or "", flags=re.DOTALL)).strip()
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def remote_project() -> tuple[str, str] | None:
+    """(host, project path) from the current checkout's origin remote."""
+    proc = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    url = proc.stdout.strip()
+    match = (
+        re.fullmatch(r"[\w.-]+@([\w.-]+):(.+?)(?:\.git)?/?", url)
+        or re.fullmatch(r"ssh://(?:[\w.-]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", url)
+        or re.fullmatch(r"https?://(?:[^@/]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", url)
+    )
+    return (match.group(1), match.group(2)) if match else None
+
+
+def parse_target(raw: str | None, repo: str | None, host: str | None) -> tuple[str, str, int]:
+    if raw is None or not raw.strip():
+        fail("missing MR number. Did a variable expand to nothing? Usage: mr-wait <mr> [--repo group/project]")
+    raw = raw.strip()
+    if "github.com/" in raw:
+        fail(f"'{raw}' is a GitHub pull request. Use pr-wait for GitHub")
+    url = re.fullmatch(r"https?://([\w.-]+)/(.+?)/-/merge_requests/(\d+)(?:[/?#]\S*)?", raw)
+    number = re.fullmatch(r"!?(\d+)", raw)
+    if url:
+        host, repo, iid = host or url.group(1), repo or url.group(2), int(url.group(3))
+    elif number:
+        iid = int(number.group(1))
+    else:
+        fail(f"'{raw}' is not an MR number or MR URL")
+    if not repo or not host:
+        found = remote_project()
+        if not found:
+            fail("no --repo/--hostname given and the current directory has no origin remote")
+        host, repo = host or found[0], repo or found[1]
+    if "github.com" in host:
+        fail(f"{host} is GitHub. Use pr-wait for GitHub pull requests")
+    if iid <= 0:
+        fail(f"'{raw}' is not a valid MR number")
+    try:
+        api(host, f"projects/{quote(repo, safe='')}/merge_requests/{iid}")
+    except ApiError as error:
+        if not error.transient:  # a transient failure is retried by the poll loop
+            fail(f"cannot read {host}/{repo}!{iid}: {error}")
+    return host, repo, iid
+
+
+def lock(key: str, label: str) -> Any:
+    """Hold a per-MR lock for the life of the process. The OS drops it on exit."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    handle = open(STATE_DIR / f"{key}.lock", "a+")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.seek(0)
+        pid = handle.read().strip() or "unknown"
+        fail(
+            f"pid {pid} already watches {label}, so this watcher exits to avoid "
+            f"duplicate events. If no events reach you from it, run `kill {pid}` and start again."
+        )
+    handle.seek(0)
+    handle.truncate()
+    handle.write(str(os.getpid()))
+    handle.flush()
+    return handle
+
+
+class Watcher:
+    def __init__(self, host: str, repo: str, iid: int, until: str, interval: int) -> None:
+        self.host, self.repo, self.iid, self.until, self.interval = host, repo, iid, until, interval
+        self.project = f"projects/{quote(repo, safe='')}"
+        self.mr_path = f"{self.project}/merge_requests/{iid}"
+        self.label = f"{repo}!{iid}"
+        self.key = re.sub(r"[^\w.-]", "__", f"{host}/{repo}") + f"__{iid}"
+        self.path = STATE_DIR / f"{self.key}.json"
+        state = self.load()
+        self.baseline = state is None
+        self.state: Json = state or {"reported": [], "target_oid": None, "merge_status": None}
+        self.reported: set[str] = set(self.state["reported"])
+        self.printed: set[str] = set()
+        self.events = 0
+        self.me: str | None = None
+        self.prev_snapshot: tuple[Any, ...] | None = None
+        self.head_seen: dict[str, float] = {}
+        self.mr_files: dict[str, set[str]] = {}
+
+    def load(self) -> Json | None:
+        try:
+            if time.time() - self.path.stat().st_mtime > STALE_STATE_SECONDS:
+                return None
+            return json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            return None
+
+    def save(self) -> None:
+        self.state["reported"] = sorted(self.reported)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state))
+        tmp.replace(self.path)
+
+    def say(self, line: str) -> None:
+        if line not in self.printed:
+            self.printed.add(line)
+            print(f"!{self.iid} {line}", flush=True)
+
+    def emit(self, key: str, line: str) -> None:
+        """Print an event once per MR, across restarts."""
+        if key in self.reported:
+            return
+        self.reported.add(key)
+        if not self.baseline:
+            self.events += 1
+            self.say(line)
+
+    def finish(self, code: int, lines: Sequence[str] = ()) -> NoReturn:
+        for line in lines:
+            self.say(line)
+        self.save()
+        sys.exit(code)
+
+    def get(self, path: str) -> Any:
+        return api(self.host, path)
+
+    def head_pipeline(self, mr: Json) -> Json | None:
+        if mr.get("head_pipeline"):
+            return mr["head_pipeline"]
+        pipelines = self.get(f"{self.project}/pipelines?sha={mr['sha']}&per_page=20")
+        return max(pipelines, key=lambda p: p["id"]) if pipelines else None
+
+    def failed_jobs(self, pipeline: Json) -> list[Json]:
+        jobs = self.get(f"{self.project}/pipelines/{pipeline['id']}/jobs?per_page=100&include_retried=false")
+        return [j for j in jobs if j["status"] == "failed" and not j.get("allow_failure")]
+
+    def manual_jobs(self, pipeline: Json) -> list[str]:
+        jobs = self.get(f"{self.project}/pipelines/{pipeline['id']}/jobs?per_page=100&scope[]=manual")
+        return sorted(f"{j['stage']}/{j['name']}" for j in jobs)
+
+    def target_overlap(self, head: str, old: str, new: str) -> list[str]:
+        """Files this MR touches that the new target commits also touch."""
+        try:
+            if head not in self.mr_files:
+                diffs = self.get(f"{self.mr_path}/diffs?per_page=100")
+                self.mr_files[head] = {p for d in diffs for p in (d["new_path"], d["old_path"])}
+            moved = self.get(f"{self.project}/repository/compare?from={old}&to={new}")["diffs"]
+        except ApiError as error:
+            log(f"could not compare target commits: {error}")
+            return []
+        touched = {p for d in moved for p in (d["new_path"], d["old_path"])}
+        return sorted(self.mr_files[head] & touched)
+
+    def behind(self, head: str, target: str, target_oid: str | None) -> str:
+        if not target_oid:
+            return ""
+        try:
+            commits = self.get(f"{self.project}/repository/compare?from={head}&to={target_oid}")["commits"]
+        except ApiError:
+            return ""
+        count = len(commits)
+        return f"; {count}{'+' if count >= 100 else ''} commit{'' if count == 1 else 's'} behind {target}"
+
+    def poll(self) -> None:
+        mr = self.get(self.mr_path)
+        url = mr["web_url"]
+        if mr["state"] == "merged":
+            sha = mr.get("squash_commit_sha") or mr.get("merge_commit_sha") or mr["sha"]
+            self.finish(0, [f"merged: {url} (commit {sha}, into {mr['target_branch']})"])
+        if mr["state"] == "closed":
+            self.finish(1, [f"closed without merging: {url}"])
+        if self.me is None:
+            self.me = self.get("user")["username"]
+            log(f"watching {self.label} on {self.host} until {self.until}")
+
+        head, target = mr["sha"], mr["target_branch"]
+        short = head[:8]
+        mine = {self.me, (mr.get("author") or {}).get("username")}
+        self.events = 0
+
+        # Pipeline on the head commit.
+        pipeline = self.head_pipeline(mr)
+        self.head_seen.setdefault(head, time.time())
+        fail_lines: list[str] = []
+        manual: list[str] = []
+        no_ci = False
+        if pipeline is None:
+            status = "none"
+            if time.time() - self.head_seen[head] >= NO_PIPELINE_GRACE:
+                no_ci = True
+                self.emit(f"noci:{head}", f"no pipeline ran for {short}; CI likely runs only after merge, on {target}")
+            pipe_desc = "no pipeline before merge"
+        else:
+            status = pipeline["status"]
+            pipe_desc = f"pipeline {status} {pipeline['web_url']}"
+            if status == "failed":
+                for job in self.failed_jobs(pipeline):
+                    line = f"job failed: {job['stage']}/{job['name']} {job['web_url']}"
+                    fail_lines.append(line)
+                    self.emit(f"fail:{head}:{job['id']}", line)
+                if not fail_lines:
+                    fail_lines.append(f"pipeline failed: {pipeline['web_url']}")
+            elif status in ("canceled", "canceling"):
+                fail_lines.append(f"pipeline canceled: {pipeline['web_url']}")
+            elif status == "manual":
+                manual = self.manual_jobs(pipeline)
+                self.emit(
+                    f"manual:{pipeline['id']}",
+                    f"pipeline waits on manual job{'s' if len(manual) != 1 else ''}: {', '.join(manual) or '?'} {pipeline['web_url']}",
+                )
+        # Pipelines appear a few seconds after a push. Two identical polls in a
+        # row guard against calling a half-started pipeline finished.
+        snapshot = (head, pipeline and pipeline["id"], status)
+        stable = snapshot == self.prev_snapshot
+        self.prev_snapshot = snapshot
+        green = stable and not fail_lines and not manual and (status in ("success", "skipped") or no_ci)
+
+        # People and bots talking. Edits are never events.
+        unresolved: list[str] = []
+        for discussion in self.get(f"{self.mr_path}/discussions?per_page=100"):
+            notes = [n for n in discussion["notes"] if not n.get("system")]
+            if not notes:
+                continue
+            if any(n.get("resolvable") and not n.get("resolved") for n in notes):
+                unresolved.append(f"{url}#note_{notes[0]['id']}")
+            first = notes[0]
+            position = first.get("position") or {}
+            path = position.get("new_path") or position.get("old_path")
+            line_no = position.get("new_line") or position.get("old_line")
+            where = f" on {path}:{line_no}" if path and line_no else f" on {path}" if path else ""
+            for index, note in enumerate(notes):
+                login = (note.get("author") or {}).get("username") or "ghost"
+                if login in mine:
+                    continue
+                if index == 0:
+                    kind = "new thread" if first.get("resolvable") or path else "comment"
+                else:
+                    kind = "thread reply"
+                self.emit(f"n:{note['id']}", f"{kind} from {login}{where}: {snippet(note['body'])} {url}#note_{note['id']}")
+
+        approvals_left = 0
+        try:
+            approvals = self.get(f"{self.mr_path}/approvals")
+            approvals_left = approvals.get("approvals_left") or 0
+            for entry in approvals.get("approved_by") or []:
+                login = entry["user"]["username"]
+                self.emit(f"appr:{login}:{head}", f"approved by {login}")
+        except ApiError as error:
+            log(f"could not read approvals: {error}")
+
+        # Target branch moves and merge status.
+        try:
+            target_oid = self.get(f"{self.project}/repository/branches/{quote(target, safe='')}")["commit"]["id"]
+        except ApiError as error:
+            log(f"could not read {target}: {error}")
+            target_oid = None
+        old_target = self.state["target_oid"]
+        if target_oid and old_target and target_oid != old_target and not self.baseline:
+            touched = self.target_overlap(head, old_target, target_oid)
+            if touched:
+                more = f" and {len(touched) - 5} more" if len(touched) > 5 else ""
+                self.emit(
+                    f"target:{target_oid}",
+                    f"{target} moved to {target_oid[:8]} and touches files in this MR: {', '.join(touched[:5])}{more}",
+                )
+        if target_oid:
+            self.state["target_oid"] = target_oid
+        merge_status = mr.get("detailed_merge_status") or "unknown"
+        conflict = mr.get("has_conflicts") or merge_status == "conflict"
+        conflict_line = f"merge status conflict: the branch conflicts with {target}, rebase it"
+        rebase_line = f"merge status need_rebase: rebase on {target} before merging"
+        if merge_status not in COMPUTING and merge_status != self.state["merge_status"]:
+            if conflict:
+                self.emit(f"merge:conflict:{head}:{target_oid}", conflict_line)
+            elif merge_status == "need_rebase":
+                self.emit(f"merge:need_rebase:{head}:{target_oid}", rebase_line)
+            self.state["merge_status"] = merge_status
+
+        parts = [
+            pipe_desc,
+            f"{len(unresolved)} unresolved threads",
+            f"{approvals_left} approvals left" if approvals_left else "",
+            f"merge status {merge_status}",
+        ]
+        summary = "; ".join(p for p in parts if p)
+        if pipeline and status not in PENDING and stable:
+            self.emit(f"pipeline:{pipeline['id']}:{status}", f"pipeline finished on {short}: {summary}")
+
+        if self.until != "any-change":
+            if conflict:
+                self.finish(1, [conflict_line])
+            if fail_lines:
+                self.finish(1, fail_lines)
+            if manual:
+                self.finish(1, [f"pipeline waits on manual jobs: {', '.join(manual)} {pipeline['web_url']}"])
+            if green and self.until == "green":
+                self.finish(0, [f"green on {short}: {summary}{self.behind(head, target, target_oid)}"])
+            if green:
+                if unresolved:
+                    self.finish(1, [f"blocked by {len(unresolved)} unresolved threads on {short}: {' '.join(unresolved)}"])
+                if merge_status == "need_rebase":
+                    self.finish(1, [rebase_line])
+                if approvals_left or merge_status == "not_approved":
+                    self.finish(1, [f"waiting for approval on {short}: {approvals_left or 'some'} approvals left"])
+                if merge_status not in COMPUTING:
+                    self.finish(0, [f"ready on {short}: {summary}{self.behind(head, target, target_oid)}"])
+        if self.until == "any-change" and self.events:
+            self.finish(0)
+
+    def run(self) -> NoReturn:
+        failures = 0
+        while True:
+            try:
+                self.poll()
+                failures = 0
+            except ApiError as error:
+                if not error.transient:
+                    self.finish(1, [f"mr-wait stopped: {error}"])
+                failures += 1
+                log(f"poll failed ({failures}/{MAX_FAILED_POLLS}): {error}")
+                if failures >= MAX_FAILED_POLLS:
+                    self.finish(1, [f"mr-wait stopped: GitLab unreachable for {failures} polls (VPN down?): {error}"])
+            else:
+                self.save()
+                if self.baseline:
+                    log(f"baseline recorded for {self.label}; reporting only new events")
+                self.baseline = False
+            time.sleep(self.interval)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="mr-wait", description="Watch a GitLab MR and print one line per real event.")
+    parser.add_argument("mr", nargs="?", help="MR number or URL")
+    parser.add_argument("--repo", help="group/project path (default: from the URL or the current checkout)")
+    parser.add_argument("--hostname", help="GitLab host (default: from the URL or the current checkout)")
+    parser.add_argument("--until", choices=("green", "ready", "any-change"), default="ready")
+    parser.add_argument("--interval", type=int, default=20, help="seconds between polls (default 20, min 5)")
+    args = parser.parse_args()
+    host, repo, iid = parse_target(args.mr, args.repo, args.hostname)
+    watcher = Watcher(host, repo, iid, args.until, max(args.interval, 5))
+    _lock = lock(watcher.key, watcher.label)
+    watcher.run()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
