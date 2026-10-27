@@ -1,0 +1,4 @@
+interface:
+  display_name: "Full Send"
+  short_description: "Prove, file, babysit, merge, and verify the deploy unattended"
+  default_prompt: "Use $full-send to take this to a merged PR or MR with a verified deploy. I am not watching this thread."

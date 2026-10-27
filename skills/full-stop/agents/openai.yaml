@@ -1,0 +1,4 @@
+interface:
+  display_name: "Full Stop"
+  short_description: "Prove, review, and prepare a PR or MR without merging"
+  default_prompt: "Use $full-stop to make this PR or MR ready for me to merge."

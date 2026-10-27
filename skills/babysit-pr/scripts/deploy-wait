@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""deploy-wait: wait for CI and the deploy of one commit, after a merge.
+
+  deploy-wait <sha> [--repo path] [--hostname host] [--ref branch]
+              [--kube auto|none|CONTEXT/NAMESPACE/DEPLOYMENT] [--timeout 1800]
+
+Run it on the merge (or squash) commit once a PR or MR lands. The forge comes
+from --hostname or the current checkout's origin remote: github.com means
+GitHub, anything else means GitLab.
+
+GitLab: waits for the commit's pipelines (only on --ref when given). When they
+pass, it reads each successful deploy job's log for Helm's `Release "<name>"`
+and `NAMESPACE: <ns>` lines, finds a kube context that can see that
+Deployment, and waits for `kubectl rollout status`. Helm in these pipelines
+does not wait for pods, so a green deploy job alone does not prove a rollout.
+It also checks that a sha-tagged image matches the commit.
+
+GitHub: waits for the commit's check runs, commit statuses, and deployments
+(for example Cloudflare Workers Builds or Vercel). With --kube
+CONTEXT/NAMESPACE/DEPLOYMENT it also waits for that rollout.
+
+Stdout carries one line per finished step, so a monitor wakes the agent once
+per real event. Progress goes to stderr.
+
+Exit codes
+  0  CI passed and every deploy found was verified (or the pipeline had no
+     deploy job)
+  1  something failed or needs a person: a failed or canceled job, a manual
+     deploy job, a failed rollout, an old image, or the timeout
+  2  bad arguments
+  3  nothing could be verified: no CI ran for the commit, or no kube context
+     reaches the deployed namespace. Report the deploy as unverified
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from typing import Any, NoReturn
+from urllib.parse import quote
+
+TRANSIENT = re.compile(
+    r"HTTP (5\d\d|429)|rate limit|timed? ?out|connection (reset|refused)|EOF|"
+    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout",
+    re.IGNORECASE,
+)
+# Seconds to wait for the first pipeline or check to appear.
+APPEAR_TIMEOUT = 300
+GITLAB_PENDING = {"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"}
+GITHUB_FAILED = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale", "error"}
+
+Json = dict[str, Any]
+
+
+class ApiError(Exception):
+    pass
+
+
+def log(message: str) -> None:
+    print(f"deploy-wait: {message}", file=sys.stderr, flush=True)
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def done(code: int, line: str | None = None) -> NoReturn:
+    if line:
+        say(line)
+    sys.exit(code)
+
+
+def run_json(cmd: list[str]) -> Any:
+    delay = 2
+    for attempt in range(5):
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode == 0:
+            return json.loads(proc.stdout) if proc.stdout.strip() else None
+        message = (proc.stderr.strip().splitlines() or [f"{cmd[0]} exited {proc.returncode}"])[-1]
+        if not TRANSIENT.search(proc.stderr) or attempt == 4:
+            raise ApiError(f"{' '.join(cmd[:4])}: {message}")
+        log(f"{message}; retry in {delay}s")
+        time.sleep(delay)
+        delay *= 2
+    raise AssertionError("unreachable")
+
+
+def remote_project() -> tuple[str, str] | None:
+    proc = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    url = proc.stdout.strip()
+    match = (
+        re.fullmatch(r"[\w.-]+@([\w.-]+):(.+?)(?:\.git)?/?", url)
+        or re.fullmatch(r"ssh://(?:[\w.-]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", url)
+        or re.fullmatch(r"https?://(?:[^@/]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", url)
+    )
+    return (match.group(1), match.group(2)) if match else None
+
+
+class Deadline:
+    def __init__(self, seconds: int) -> None:
+        self.start = time.time()
+        self.end = self.start + seconds
+
+    def elapsed(self) -> float:
+        return time.time() - self.start
+
+    def left(self) -> int:
+        return max(int(self.end - time.time()), 0)
+
+    def check(self, what: str) -> None:
+        if self.left() <= 0:
+            done(1, f"timed out waiting for {what}")
+
+
+# Kubernetes
+
+
+def kubectl(args: list[str], timeout: int = 20) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["kubectl", f"--request-timeout={timeout}s", *args], capture_output=True, text=True)
+
+
+def find_context(namespace: str, name: str) -> str | None:
+    contexts = subprocess.run(["kubectl", "config", "get-contexts", "-o", "name"], capture_output=True, text=True)
+    current = subprocess.run(["kubectl", "config", "current-context"], capture_output=True, text=True).stdout.strip()
+    names = [c for c in contexts.stdout.split() if c]
+    names.sort(key=lambda c: c != current)
+    for context in names:
+        if kubectl(["--context", context, "-n", namespace, "get", "deployment", name, "-o", "name"], 10).returncode == 0:
+            return context
+    return None
+
+
+def verify_rollout(context: str, namespace: str, name: str, sha: str | None, deadline: Deadline) -> None:
+    target = f"deploy/{name} in {namespace} ({context})"
+    log(f"waiting for rollout of {target}")
+    wait = max(deadline.left(), 60)
+    proc = subprocess.run(
+        ["kubectl", "--context", context, "-n", namespace, "rollout", "status", f"deployment/{name}", f"--timeout={wait}s"],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr.strip() or proc.stdout.strip()).splitlines()[-1:] or ["no output"]
+        pods = kubectl(["--context", context, "-n", namespace, "get", "pods", "-l", f"app={name}", "--no-headers"]).stdout
+        say(f"rollout failed: {target}: {detail[0]}")
+        for line in pods.strip().splitlines()[:10]:
+            say(f"  pod {line}")
+        done(1)
+    spec = kubectl(["--context", context, "-n", namespace, "get", "deployment", name, "-o", "json"])
+    images = []
+    if spec.returncode == 0:
+        containers = json.loads(spec.stdout)["spec"]["template"]["spec"]["containers"]
+        images = [c["image"] for c in containers]
+    if sha:
+        tags = [i.rsplit(":", 1)[-1] for i in images if ":" in i.rsplit("/", 1)[-1]]
+        stale = [t for t in tags if re.fullmatch(r"[0-9a-f]{40}", t) and t != sha]
+        if stale and not any(t == sha for t in tags):
+            done(1, f"rollout finished but {target} runs image {', '.join(images)}, not {sha[:8]}")
+    say(f"rolled out: {target}, image {', '.join(images) or '?'}")
+
+
+# GitLab
+
+
+def gitlab(host: str, repo: str, sha: str, ref: str | None, kube: str, deadline: Deadline) -> NoReturn:
+    project = f"projects/{quote(repo, safe='')}"
+
+    def get(path: str) -> Any:
+        return run_json(["glab", "api", "--hostname", host, path])
+
+    query = f"{project}/pipelines?sha={sha}&per_page=50" + (f"&ref={quote(ref, safe='')}" if ref else "")
+    reported: set[str] = set()
+    while True:
+        try:
+            pipelines = get(query)
+        except ApiError as error:
+            log(f"poll failed: {error}")
+            pipelines = None
+        if pipelines == []:
+            if deadline.elapsed() > APPEAR_TIMEOUT:
+                done(3, f"no pipeline ran for {sha[:8]}{f' on {ref}' if ref else ''}; nothing to verify")
+        elif pipelines:
+            latest: dict[str, Json] = {}
+            for p in pipelines:
+                if p["ref"] not in latest or p["id"] > latest[p["ref"]]["id"]:
+                    latest[p["ref"]] = p
+            pending = [p for p in latest.values() if p["status"] in GITLAB_PENDING]
+            for p in latest.values():
+                if p["status"] not in GITLAB_PENDING and f"{p['id']}:{p['status']}" not in reported:
+                    reported.add(f"{p['id']}:{p['status']}")
+                    say(f"pipeline {p['status']} on {p['ref']}: {p['web_url']}")
+            if not pending:
+                break
+            log(f"{len(pending)} pipeline(s) still running")
+        deadline.check(f"pipelines on {sha[:8]}")
+        time.sleep(20)
+
+    bad = [p for p in latest.values() if p["status"] not in ("success", "skipped")]
+    for p in bad:
+        jobs = get(f"{project}/pipelines/{p['id']}/jobs?per_page=100")
+        if p["status"] == "manual":
+            manual = [f"{j['stage']}/{j['name']}" for j in jobs if j["status"] == "manual"]
+            say(f"pipeline on {p['ref']} waits on manual job(s): {', '.join(manual)} {p['web_url']}")
+        for j in jobs:
+            if j["status"] in ("failed", "canceled") and not j.get("allow_failure"):
+                say(f"job {j['status']}: {j['stage']}/{j['name']} {j['web_url']}")
+    if bad:
+        done(1)
+
+    if kube == "none":
+        done(0, f"CI passed for {sha[:8]}; rollout not checked (--kube none)")
+    if kube != "auto":
+        verify_rollout(*kube.split("/"), sha, deadline)
+        done(0)
+
+    releases: list[tuple[str, str, str]] = []
+    for p in latest.values():
+        for job in get(f"{project}/pipelines/{p['id']}/jobs?per_page=100&scope[]=success"):
+            if "deploy" not in f"{job['stage']} {job['name']}".lower():
+                continue
+            proc = subprocess.run(
+                ["glab", "api", "--hostname", host, f"{project}/jobs/{job['id']}/trace"], capture_output=True, text=True
+            )
+            trace = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", proc.stdout)
+            names = re.findall(r'Release "([^"]+)" (?:has been upgraded|does not exist)', trace) or re.findall(
+                r"^NAME: (\S+)", trace, re.MULTILINE
+            )
+            namespaces = re.findall(r"^NAMESPACE: (\S+)", trace, re.MULTILINE)
+            if names and namespaces:
+                releases.append((names[-1], namespaces[-1], job["web_url"]))
+            else:
+                log(f"no Helm release found in {job['web_url']}")
+    if not releases:
+        done(0, f"CI passed for {sha[:8]}; no Helm deploy job ran, so there is no rollout to check")
+
+    unverified = False
+    for name, namespace, job_url in releases:
+        context = find_context(namespace, name)
+        if not context:
+            say(f"rollout not verified: no kube context can read deploy/{name} in {namespace} (deploy job {job_url})")
+            unverified = True
+            continue
+        verify_rollout(context, namespace, name, sha, deadline)
+    done(3 if unverified else 0)
+
+
+# GitHub
+
+
+def github(repo: str, sha: str, kube: str, deadline: Deadline) -> NoReturn:
+    def get(path: str) -> Any:
+        return run_json(["gh", "api", path])
+
+    reported: set[str] = set()
+    previous: Any = None
+    stable = 0
+    while True:
+        try:
+            runs = get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+            statuses = get(f"repos/{repo}/commits/{sha}/status")["statuses"]
+            deployments = []
+            for d in get(f"repos/{repo}/deployments?sha={sha}&per_page=30"):
+                latest = get(f"repos/{repo}/deployments/{d['id']}/statuses?per_page=1")
+                state = latest[0]["state"] if latest else "pending"
+                url = (latest[0].get("environment_url") or latest[0].get("log_url")) if latest else ""
+                deployments.append({"name": d["environment"], "state": state, "url": url or ""})
+        except ApiError as error:
+            log(f"poll failed: {error}")
+            deadline.check(f"checks on {sha[:8]}")
+            time.sleep(20)
+            continue
+
+        items = (
+            [("check", r["name"], r["conclusion"] if r["status"] == "completed" else "pending", r["html_url"]) for r in runs]
+            + [("status", s["context"], s["state"], s.get("target_url") or "") for s in statuses]
+            + [("deployment", d["name"], d["state"], d["url"]) for d in deployments]
+        )
+        pending_states = {"pending", "queued", "in_progress", "waiting", "requested"}
+        for kind, name, state, url in items:
+            if state not in pending_states and f"{kind}:{name}:{state}" not in reported:
+                reported.add(f"{kind}:{name}:{state}")
+                say(f"{kind} {name}: {state} {url}".rstrip())
+        if not items and deadline.elapsed() > APPEAR_TIMEOUT:
+            done(3, f"no checks, statuses, or deployments for {sha[:8]}; nothing to verify")
+        snapshot = sorted(items)
+        stable = stable + 1 if snapshot == previous else 0
+        previous = snapshot
+        # Later workflows can start when earlier ones finish. Three identical
+        # finished polls in a row count as done.
+        if items and stable >= 2 and not any(state in pending_states for _, _, state, _ in items):
+            break
+        deadline.check(f"checks on {sha[:8]}")
+        time.sleep(20)
+
+    failed = [f"{kind} {name}" for kind, name, state, _ in items if state in GITHUB_FAILED]
+    if failed:
+        done(1, f"failed: {', '.join(failed)}")
+    if kube not in ("auto", "none"):
+        verify_rollout(*kube.split("/"), None, deadline)
+    done(0, f"CI and deploys passed for {sha[:8]}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="deploy-wait", description="Wait for CI and the deploy of one commit.")
+    parser.add_argument("sha", nargs="?", help="full commit sha (the merge or squash commit)")
+    parser.add_argument("--repo", help="owner/name or group/project (default: the current checkout)")
+    parser.add_argument("--hostname", help="forge host (default: the current checkout)")
+    parser.add_argument("--ref", help="GitLab: only pipelines on this branch")
+    parser.add_argument("--kube", default="auto", help="auto, none, or CONTEXT/NAMESPACE/DEPLOYMENT")
+    parser.add_argument("--timeout", type=int, default=1800, help="seconds before giving up (default 1800)")
+    args = parser.parse_args()
+    if not args.sha or not re.fullmatch(r"[0-9a-f]{40}", args.sha):
+        done(2, "deploy-wait: pass the full 40-character commit sha")
+    if args.kube not in ("auto", "none") and args.kube.count("/") != 2:
+        done(2, "deploy-wait: --kube takes auto, none, or CONTEXT/NAMESPACE/DEPLOYMENT")
+    host, repo = args.hostname, args.repo
+    if not host or not repo:
+        found = remote_project()
+        if not found:
+            done(2, "deploy-wait: no --repo/--hostname and no origin remote here")
+        host, repo = host or found[0], repo or found[1]
+    deadline = Deadline(args.timeout)
+    if host == "github.com":
+        github(repo, args.sha, args.kube, deadline)
+    gitlab(host, repo, args.sha, args.ref, args.kube, deadline)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except ApiError as error:
+        done(1, f"deploy-wait stopped: {error}")
