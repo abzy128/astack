@@ -28,7 +28,7 @@ of guessing.
 4. **Remaining scope** that was discussed but has no item. Write items with
    `spec`, as `draft` when unclear.
 5. **In-flight work:** branches, open PRs, worktrees, uncommitted changes.
-   List each with its state. Do not commit or stash anything on your own.
+   List each with its state. Do not commit or stash that work.
 6. **Rejected approaches** someone might try again. Add each to the
    Alternatives of the relevant ADR, with the reason it lost.
 

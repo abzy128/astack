@@ -28,7 +28,7 @@ Read the project layout and work item format in [spec](../spec/SKILL.md).
 | blocked | `ready`, but a `depends` item is not `done` |
 | ready | `ready`, deps done, no `item/<id>-*` branch |
 | in progress | branch with no PR, or a draft PR |
-| in review | open PR, checks green, no open blocker or should |
+| in review | open PR, no failing checks, no open blocker or should |
 | needs fix | open PR with failing checks or an open blocker or should |
 | stale | branch or PR with no commits for 3 days |
 | done | `status: done` |

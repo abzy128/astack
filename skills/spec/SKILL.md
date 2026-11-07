@@ -93,6 +93,7 @@ status.
    row per legacy behavior: `feature | legacy ref | item | status`, with
    status `spec'd`.
 6. **File one PR** with `file-pr` holding only backlog, ADR, and parity
-   changes. The user merging it is the approval. Do not merge it yourself.
+   changes, plus the layout lines in `AGENTS.md` if you added them. The
+   user merging it is the approval. Do not merge it yourself.
 
 Report the items, their dependency order, and which can run in parallel.
