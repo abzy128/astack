@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review PR"
+  short_description: "Independent review of a PR or MR against its spec and ADRs"
+  default_prompt: "Use $review-pr on this PR or MR."

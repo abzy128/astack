@@ -1,0 +1,4 @@
+interface:
+  display_name: "Handoff"
+  short_description: "Move everything a long session knows into the repo before closing it"
+  default_prompt: "Use $handoff before I close this session."

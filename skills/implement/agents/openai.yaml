@@ -1,0 +1,4 @@
+interface:
+  display_name: "Implement"
+  short_description: "Take one work item to a PR, inside its spec"
+  default_prompt: "Use $implement for this work item."

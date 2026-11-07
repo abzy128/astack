@@ -1,0 +1,4 @@
+interface:
+  display_name: "Spec"
+  short_description: "Write work items a fresh agent can implement with no chat history"
+  default_prompt: "Use $spec to write work items for this."
