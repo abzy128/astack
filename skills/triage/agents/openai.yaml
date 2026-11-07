@@ -1,0 +1,4 @@
+interface:
+  display_name: "Triage"
+  short_description: "Reconcile the backlog with the forge and pick the next parallel batch"
+  default_prompt: "Use $triage on this project."

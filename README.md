@@ -17,11 +17,40 @@ merging deploys to Kubernetes.
 | `modernize` | "modernize" | Rebases an old PR, MR, or branch and decides if it should still exist. Knows FAIR's legacy-repo drift. |
 | `leaving-pr-comments` | (automatic) | Every comment an agent posts for me names the model and harness. |
 
+### Project workflow
+
+For large projects, mostly FAIR 2.0, sessions are disposable and the repo
+holds the state: work items in `docs/backlog/`, decisions in `docs/adr/`. The
+format is in `spec`.
+
+| Skill | Say | What it does |
+|---|---|---|
+| `spec` | "spec <thing>" | Writes work items a fresh agent can implement with no chat history. Extracts legacy behavior for replacements. |
+| `triage` | "triage" | Reconciles the backlog with the forge, flags drift, picks the next batch with no file overlap. |
+| `dispatch` | "dispatch 031 034" | Starts each item in its own worktree and tmux window, running `implement`. |
+| `implement` | "implement 031" | Takes one item to a PR inside its spec, then runs `full-stop`. |
+| `review-pr` | "review !42" | Independent review against the item, ADRs, and legacy parity. Run it in Codex with Sol. |
+| `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
+| `handoff` | "handoff" | Moves everything a long session knows into the repo before closing it. |
+
+The loop:
+
+```
+spec ─▶ I merge the spec PR ─▶ triage ─▶ dispatch ─▶ implement ×N (full-stop, sol-loop)
+  ▲                                                        │
+  └──── triage (drift, next batch) ◀── I merge ◀── review-pr (Codex/Sol)
+adr whenever a decision is made · handoff before closing any long session
+```
+
 Dependencies between skills:
 
 - `full-send` uses `sol-loop`, `file-pr`, and `babysit-pr`.
 - `full-stop` uses `full-send`.
 - `file-pr`, `babysit-pr`, and `modernize` use `leaving-pr-comments`.
+- `implement` uses `full-stop` (or `full-send`) and `adr`.
+- `review-pr` uses `leaving-pr-comments`.
+- `spec`, `triage`, `adr`, and `handoff` use `file-pr`. All workflow skills
+  read the project layout and item format in `spec`.
 
 ## What changed from tstack
 
