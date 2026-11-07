@@ -10,6 +10,9 @@ https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
 - `skills/babysit-pr/scripts/`: `pr-wait` (GitHub, copied from tstack as-is),
   `mr-wait` (GitLab), `deploy-wait` (after merge, both forges). Python 3
   stdlib only.
+- `scripts/lint-skills`: checks every skill (front matter, `openai.yaml`,
+  links, scripts, README). CI runs it and `shellcheck install.sh` on every PR
+  (`.github/workflows/lint.yml`).
 - `install.sh`: links every skill into `~/.agents/skills` and
   `~/.claude/skills`. The links point here, so edits are live as soon as they
   are saved.
@@ -22,8 +25,8 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
 - For each change, branch from the latest `dev` (`feat/...`, `fix/...`,
   `docs/...`), commit, push, and open a PR into `dev` with the `file-pr` skill.
 - Merge it yourself with a merge commit (`gh pr merge --merge
-  --delete-branch`) once the change is proven. There is no CI, so the proof is
-  yours. Then pull `dev`.
+  --delete-branch`) once the change is proven and the lint check is green.
+  Lint only checks shape, so the proof of behavior is yours. Then pull `dev`.
 - Ask first only for things outside the repo: changing the installed links in
   a way that removes skills, or editing `~/.claude` or `~/.codex` files.
 
@@ -40,6 +43,7 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
 
 ## Testing
 
+- Run `scripts/lint-skills` before every PR. Exit 1 lists each problem.
 - Scripts: `python3 -m py_compile <script>`, then run them against real PRs,
   MRs, and merged commits. Only use read-only modes. Never merge, comment, or
   push to another repo while testing.
