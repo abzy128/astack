@@ -27,11 +27,11 @@ from the remote host, as in `file-pr`.
 
 - The PR: description, diff from `git merge-base` with the target, checks,
   existing threads.
-- The work item, from the `item/<id>-*` branch name or the link in the
-  description. Read the layout in [spec](../spec/SKILL.md). With no item,
-  review against the description and say so.
-- Every ADR the item lists, and any ADR whose subject the diff touches.
-- The legacy code the item cites.
+- The work item: the issue in `Closes #<n>`, or from the `item/<n>-*` branch
+  name. Read its comments too. Read the format in [spec](../spec/SKILL.md).
+  With no issue, review against the description and say so.
+- Every ADR the issue links, and any ADR whose subject the diff touches.
+- The legacy code the issue cites.
 
 ## 2. Check
 
@@ -43,9 +43,9 @@ In this order. Once you have blockers, stop hunting for nits.
    items depend on them.
 3. **ADRs.** Nothing violates a recorded decision.
 4. **Legacy parity.** Each edge case in Legacy behavior is handled the way
-   the item says.
-5. **Scope.** Files outside `touches` beyond mechanical spill, anything from
-   Non-goals, and code the item doesn't need.
+   the issue says.
+5. **Scope.** Files outside `Touches` beyond mechanical spill, anything from
+   Non-goals, and code the issue doesn't need.
 6. **Spec deviations.** Each listed deviation is justified, and none is
    missing from the list.
 7. **Bugs.** Broken callers, error paths, concurrency, data loss, security.
@@ -67,7 +67,8 @@ Spec deviations: ok | disputed: <which>
 ```
 
 If an open thread already covers a finding, reply there instead of posting it
-again.
+again. If the finding is a gap in the spec rather than in the code, also say
+so on the issue.
 
 ## 4. Re-review
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Backlog Setup"
+  short_description: "Create workflow labels and move a Markdown backlog into issues"
+  default_prompt: "Use $backlog-setup on this repo."
