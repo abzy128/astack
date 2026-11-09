@@ -1,0 +1,4 @@
+interface:
+  display_name: "RFC"
+  short_description: "Capture an idea, or think it through in an RFC until it becomes ADRs and issues"
+  default_prompt: "Use $rfc for this idea."

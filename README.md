@@ -19,27 +19,39 @@ merging deploys to Kubernetes.
 
 ### Project workflow
 
-For large projects, mostly FAIR 2.0, sessions are disposable and the repo
-holds the state: work items in `docs/backlog/`, decisions in `docs/adr/`. The
-format is in `spec`.
+For large projects, mostly FAIR 2.0, sessions are disposable and state lives
+where it belongs:
+
+| What | Where |
+|---|---|
+| Work items | Forge issues, with plain labels (`idea`, `draft`, `ready`, ...) |
+| Decisions | ADRs in the repo, `docs/adr/` |
+| Thinking | RFC notes, in the repo or a team docs repo |
+| In progress, in review | Derived from `item/<n>-*` branches and `Closes #<n>` MRs, never labels |
+
+Labels, issue format, layout lines, and forge commands are in `spec`. Plain
+labels only, so it works on GitLab Free.
 
 | Skill | Say | What it does |
 |---|---|---|
-| `spec` | "spec <thing>" | Writes work items a fresh agent can implement with no chat history. Extracts legacy behavior for replacements. |
-| `triage` | "triage" | Reconciles the backlog with the forge, flags drift, picks the next batch with no file overlap. |
-| `dispatch` | "dispatch 031 034" | Starts each item in its own worktree and tmux window, running `implement`. |
-| `implement` | "implement 031" | Takes one item to a PR inside its spec, then runs `full-stop`. |
-| `review-pr` | "review !42" | Independent review against the item, ADRs, and legacy parity. Run it in Codex with Sol. |
+| `backlog-setup` | "set up the backlog" | Creates the labels and the triage log, moves a Markdown backlog into issues. |
+| `rfc` | "idea: ..." / "rfc" | Captures an idea as an `idea` issue, or thinks it through in an RFC that ends in ADRs and issues. |
+| `spec` | "spec <thing>" | Writes work-item issues a fresh agent can implement with no chat history. Extracts legacy behavior for replacements. |
+| `triage` | "triage" | Checks issues against MRs, fixes labels, flags drift, picks the next batch with no file overlap. Logs to the triage log issue. |
+| `dispatch` | "dispatch 31 34" | Starts each issue in its own worktree and tmux window, running `implement`. |
+| `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `full-stop`. |
+| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity. Run it in Codex with Sol. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
-| `handoff` | "handoff" | Moves everything a long session knows into the repo before closing it. |
+| `handoff` | "handoff" | Moves everything a long session knows into issues, ADRs, and a note before closing it. |
 
 The loop:
 
 ```
-spec ─▶ I merge the spec PR ─▶ triage ─▶ dispatch ─▶ implement ×N (full-stop, sol-loop)
-  ▲                                                        │
-  └──── triage (drift, next batch) ◀── I merge ◀── review-pr (Codex/Sol)
-adr whenever a decision is made · handoff before closing any long session
+idea ─▶ rfc ─▶ adr + spec ─▶ I label ready ─▶ triage ─▶ dispatch ─▶ implement ×N
+                                                ▲                   (full-stop, sol-loop)
+                                                │                        │
+                                                └── I merge ◀── review-pr (Codex/Sol)
+handoff before closing any long session
 ```
 
 Dependencies between skills:
@@ -48,9 +60,12 @@ Dependencies between skills:
 - `full-stop` uses `full-send`.
 - `file-pr`, `babysit-pr`, and `modernize` use `leaving-pr-comments`.
 - `implement` uses `full-stop` (or `full-send`) and `adr`.
-- `review-pr` uses `leaving-pr-comments`.
-- `spec`, `triage`, `adr`, and `handoff` use `file-pr`. All workflow skills
-  read the project layout and item format in `spec`.
+- `review-pr`, `triage`, `adr`, and `implement` use `leaving-pr-comments` for
+  issue and MR comments.
+- `rfc` uses `adr` and `spec` to conclude. `handoff` uses `adr`, `spec`, and
+  `rfc`. `backlog-setup` uses `spec` and `triage`.
+- `adr`, `handoff`, `rfc`, and `backlog-setup` use `file-pr`. All workflow
+  skills read the layout, labels, and issue format in `spec`.
 
 ## What changed from tstack
 
