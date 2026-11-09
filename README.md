@@ -10,7 +10,7 @@ merging deploys to Kubernetes.
 | Skill | Say | What it does |
 |---|---|---|
 | `full-send` | "full send" | Takes a change all the way to a merged PR or MR with a verified deploy, with nobody watching. |
-| `full-stop` | "full stop" | Same as `full-send`, but stops when the PR or MR is ready for me to merge. |
+| `nihil-obstat` | "nihil obstat" | Same as `full-send`, but stops when the PR or MR is ready for me to merge. Latin for "nothing stands in the way". |
 | `sol-loop` | "sol loop" | Reviews a change with GPT Sol in a loop until both agents agree. |
 | `file-pr` | "file a PR" / "open an MR" | Files a short PR or MR that leads with the problem. Ends with `Created with <model> in <harness>.` |
 | `babysit-pr` | "babysit" | Watches a PR or MR through CI and review, then the pipeline and k8s rollout after the merge. |
@@ -39,7 +39,7 @@ labels only, so it works on GitLab Free.
 | `spec` | "spec <thing>" | Writes work-item issues a fresh agent can implement with no chat history. Extracts legacy behavior for replacements. |
 | `triage` | "triage" | Checks issues against MRs, fixes labels, flags drift, picks the next batch with no file overlap. Logs to the triage log issue. |
 | `dispatch` | "dispatch 31 34" | Starts each issue in its own worktree and tmux window, running `implement`. |
-| `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `full-stop`. |
+| `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
 | `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity. Run it in Codex with Sol. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
 | `handoff` | "handoff" | Moves everything a long session knows into issues, ADRs, and a note before closing it. |
@@ -48,7 +48,7 @@ The loop:
 
 ```
 idea ─▶ rfc ─▶ adr + spec ─▶ I label ready ─▶ triage ─▶ dispatch ─▶ implement ×N
-                                                ▲                   (full-stop, sol-loop)
+                                                ▲                   (nihil-obstat, sol-loop)
                                                 │                        │
                                                 └── I merge ◀── review-pr (Codex/Sol)
 handoff before closing any long session
@@ -57,9 +57,9 @@ handoff before closing any long session
 Dependencies between skills:
 
 - `full-send` uses `sol-loop`, `file-pr`, and `babysit-pr`.
-- `full-stop` uses `full-send`.
+- `nihil-obstat` uses `full-send`.
 - `file-pr`, `babysit-pr`, and `modernize` use `leaving-pr-comments`.
-- `implement` uses `full-stop` (or `full-send`) and `adr`.
+- `implement` uses `nihil-obstat` (or `full-send`) and `adr`.
 - `review-pr`, `triage`, `adr`, and `implement` use `leaving-pr-comments` for
   issue and MR comments.
 - `rfc` uses `adr` and `spec` to conclude. `handoff` uses `adr`, `spec`, and
@@ -88,6 +88,8 @@ Dependencies between skills:
   `🤖 <model> in <harness>, on behalf of <user>`. With that attribution,
   agents may comment and file PRs on repos I don't own.
 - **`sol-loop`** works from plain Claude Code through `codex exec`.
+- **`full-stop` is `nihil-obstat`.** "Full stop" read like an order to stop,
+  and like ordinary emphasis. A Latin phrase never triggers by accident.
 - Dropped: `council` and `takeover`.
 
 ## Install

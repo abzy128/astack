@@ -31,7 +31,7 @@ covered by the grant. A merge that deploys to production is not, unless the
 user's request says so explicitly ("full send to prod", "release it"). That
 includes `main` or `master` in FAIR repos, and any branch whose pipeline
 deploys to a prod environment. Without that, stop at the gate like
-`full-stop` and ask.
+`nihil-obstat` and ask.
 
 ## Testing permission
 
