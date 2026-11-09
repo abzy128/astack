@@ -110,7 +110,7 @@ On a `chore/issues-backlog` branch, `git rm` the migrated item files and the
 parity matrix. Keep ADRs. Keep free-form docs unless the user says to remove
 them. Commit the `AGENTS.md` changes from step 2 on the same branch. File it
 with `file-pr`, with the old-id to new-number map in the description, and
-stop with it ready like `full-stop`. The user merges it, since it deletes the
+stop with it ready like `nihil-obstat`. The user merges it, since it deletes the
 old source of truth.
 
 ## 7. Verify

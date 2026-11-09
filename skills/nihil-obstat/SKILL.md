@@ -1,17 +1,17 @@
 ---
-name: full-stop
-description: Trigger this if the user says 'full stop', even as a closing "Full stop." that reads like emphasis.
+name: nihil-obstat
+description: Trigger this if the user says 'nihil obstat'. It means "nothing stands in the way": do all of full-send's work, but leave the merge to the user.
 ---
 
-# Full Stop
+# Nihil Obstat
 
 Do the same work as `full-send`, but stop with the PR (GitHub pull request or
 GitLab merge request) ready for the user to merge. Never merge it.
 
 Read [full-send](../full-send/SKILL.md) and follow its workflow, proof rules,
-review, and babysitting steps. An explicit "full stop" request authorizes that
+review, and babysitting steps. An explicit "nihil obstat" request authorizes that
 work without a separate "full send" request. That includes full-send's
-testing permission. A "full stop" request is the permission for the test
+testing permission. A "nihil obstat" request is the permission for the test
 methods Proof needs, even when a project file says to ask first, for
 example before computer use. Use those methods directly. Its merge
 permission does not apply, and neither does its "After the merge" step. The

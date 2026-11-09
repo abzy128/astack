@@ -32,13 +32,13 @@ to the repo, in `../<repo>.wt/<n>-<slug>`:
 git fetch origin
 git worktree add -b item/<n>-<slug> ../<repo>.wt/<n>-<slug> origin/<default>
 tmux new-window -d -n <n> -c ../<repo>.wt/<n>-<slug> \
-  "claude 'Use the implement skill for issue #<n>. full stop'"
+  "claude 'Use the implement skill for issue #<n>. nihil obstat'"
 ```
 
 - Use `codex` instead of `claude` for an item when the user asks for it.
 - Launch inside the user's tmux session. If `$TMUX` is empty, create a
   detached session named after the repo and say how to attach.
-- The default mode is `full stop`: each session stops with its MR ready.
+- The default mode is `nihil obstat`: each session stops with its MR ready.
   Use `full send` only when the dispatch request said so.
 - Do not add permission-bypass flags. The user's settings decide.
 

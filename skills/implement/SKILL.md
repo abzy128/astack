@@ -56,7 +56,7 @@ Do not edit the issue body. It stays the spec the MR is reviewed against.
 
 ## 5. Ship
 
-Follow `full-stop`. Follow `full-send` instead only when the request said
+Follow `nihil-obstat`. Follow `full-send` instead only when the request said
 "full send". Their proof, `sol-loop`, and PR rules apply unchanged.
 
 Report what those skills report, plus the spec deviations.
