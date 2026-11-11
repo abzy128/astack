@@ -1,6 +1,6 @@
 # astack
 
-Agent skills I use every day, adapted from tstack (`~/dev/oss/tstack`,
+Agent skills I use every day, adapted from tstack (`~/dev/pingdotgg/tstack`,
 https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
 
 ## Layout
@@ -77,7 +77,8 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
 
 ## Upstream
 
-To pull in tstack changes, `git -C ~/dev/oss/tstack pull` and diff the skill
-you care about. Port the idea, not the text: these skills diverged on purpose
+To pull in tstack changes, `git -C ~/dev/pingdotgg/tstack pull`, then
+`git log <last synced>..` to see what's new. Last synced: `11e37a7`. Update
+that hash in the same PR as the port, even when nothing was worth taking. Port the idea, not the text: these skills diverged on purpose
 (GitLab support, deploy verification, attribution format, no `council` or
 `takeover`).

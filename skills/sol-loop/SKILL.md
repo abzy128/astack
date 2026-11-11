@@ -41,7 +41,9 @@ Find the base after `git fetch origin`:
 
 The change is base to working tree in those paths, with untracked files.
 Use one diff command all rounds. State intent and out-of-scope in 1-2
-sentences. Run covering checks. Do not send code this change breaks. Note
+sentences. Before round 1, fix what you already know is wrong: outstanding
+PR or MR comments and known bugs. Sol should review the code you
+mean to ship. Run covering checks. Do not send code this change breaks. Note
 missing or pre-failing checks in the brief.
 
 ## 2. Start Sol
