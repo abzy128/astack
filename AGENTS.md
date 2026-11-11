@@ -11,11 +11,35 @@ https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
   `mr-wait` (GitLab), `deploy-wait` (after merge, both forges). Python 3
   stdlib only.
 - `scripts/lint-skills`: checks every skill (front matter, `openai.yaml`,
-  links, scripts, README). CI runs it and `shellcheck install.sh` on every PR
-  (`.github/workflows/lint.yml`).
-- `install.sh`: links every skill into `~/.agents/skills` and
-  `~/.claude/skills`. The links point here, so edits are live as soon as they
-  are saved.
+  links, scripts, README). CI runs it and shellcheck on `install.sh` and
+  `update.sh` on every PR (`.github/workflows/lint.yml`).
+- `global/AGENTS.md`: my global agent instructions. `install.sh` links it to
+  `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, so both agents read one
+  file. Edit it here, never through those paths' old copies.
+- `install.sh`: links every skill here, and every skill in
+  `~/dev/bts/fair/fair-skills` when it's checked out, into `~/.agents/skills`
+  and `~/.claude/skills`. It also links `global/AGENTS.md` and removes skill
+  links whose target is gone. The links point at the checkouts, so edits are
+  live as soon as they are saved.
+- `update.sh`: pulls astack and fair-skills when they sit clean on their
+  default branch, runs `install.sh`, then `npx skills update` for third-party
+  skills. Run it when skills might be stale.
+
+## What goes where
+
+- **My own skills**, workflow or knowledge: `skills/` here. A knowledge skill
+  holds its facts in `SKILL.md` (or `references/`) so agents don't have to go
+  searching a separate docs repo.
+- **ERG and FAIR skills**: `~/dev/bts/fair/fair-skills` (GitLab
+  `fair/fair-skills`, its own `AGENTS.md`). It's a team repo, so no personal
+  details there. Agents maintain it: branch, MR into `dev`, merge.
+- **Third-party skills** (`cloudflare`, `wrangler`, `uv`, `find-skills`):
+  `npx skills add -g`, tracked in `~/.agents/.skill-lock.json`. Don't copy
+  them in here.
+- **Instructions for every agent on every repo**: `global/AGENTS.md`. Keep it
+  short; anything long or situational belongs in a skill.
+- **How to develop one of my tools** (`ocvpn`, `tools/*`): that tool's own
+  `AGENTS.md`. A skill here only covers using the tool from other work.
 
 ## Agents own this repo
 
