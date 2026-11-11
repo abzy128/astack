@@ -99,8 +99,17 @@ Dependencies between skills:
 ```
 
 This links each skill into `~/.agents/skills/` (Codex) and `~/.claude/skills/`
-(Claude Code), the same way my other skills are linked. Edit skills here and
-the links pick up the changes.
+(Claude Code), along with the ERG/FAIR skills from
+`~/dev/bts/fair/fair-skills` when that repo is checked out. It also links
+[`global/AGENTS.md`](global/AGENTS.md), my instructions for every agent, to
+`~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and removes links to skills
+that no longer exist. Edit skills here and the links pick up the changes.
+
+To update everything, including third-party skills from `npx skills`:
+
+```bash
+./update.sh
+```
 
 ## Requirements
 

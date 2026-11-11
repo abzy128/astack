@@ -1,6 +1,6 @@
 ---
 name: nihil-obstat
-description: Trigger this if the user says 'nihil obstat'. It means "nothing stands in the way": do all of full-send's work, but leave the merge to the user.
+description: Trigger this if the user says 'nihil obstat', Latin for "nothing stands in the way". Do all of full-send's work, but leave the merge to the user.
 ---
 
 # Nihil Obstat

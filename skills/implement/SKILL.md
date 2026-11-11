@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Use when asked to implement a work item by issue ("implement #31"), or when a dispatch prompt names one.
+description: 'Use when asked to implement a work item by issue ("implement #31"), or when a dispatch prompt names one.'
 ---
 
 # Implement

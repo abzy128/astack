@@ -4,6 +4,8 @@
 Checks:
   - skills/<name>/SKILL.md has front matter with `name` equal to the directory
     and a non-empty `description` of at most 1024 characters.
+  - Unquoted front matter values are valid YAML plain scalars (no ': ' or
+    ' #' inside, no leading indicator), so strict parsers load the skill.
   - skills/<name>/agents/openai.yaml has interface.display_name,
     short_description, and a default_prompt that names `$<name>`.
   - Relative links in Markdown files point at files that exist.
@@ -46,6 +48,24 @@ def front_matter(text):
     return fields
 
 
+def plain_scalar_problems(text):
+    """Return keys whose unquoted value strict YAML parsers would reject."""
+    lines = text.split("\n")
+    if lines[0] != "---" or "---" not in lines[1:]:
+        return []
+    bad = []
+    for line in lines[1:lines.index("---", 1)]:
+        m = re.match(r"^([A-Za-z_][\w-]*):[ \t]+(\S.*)$", line)
+        if not m:
+            continue
+        key, value = m.group(1), m.group(2).rstrip()
+        if value[0] in "\"'" or value in (">", ">-", "|", "|-"):
+            continue
+        if ": " in value or " #" in value or value.endswith(":") or value[0] in "[]{}&*!|>%@`,#":
+            bad.append(key)
+    return bad
+
+
 def check_skill(root, d):
     name = d.name
     rel = d.relative_to(root)
@@ -60,6 +80,8 @@ def check_skill(root, d):
         if fm is None:
             problem(skill.relative_to(root), "missing front matter between '---' lines")
         else:
+            for key in plain_scalar_problems(skill.read_text()):
+                problem(skill.relative_to(root), f"{key} is unsafe as unquoted YAML (': ' fails to parse, ' #' cuts the value); quote it")
             if fm.get("name") != name:
                 problem(skill.relative_to(root), f"name is {fm.get('name')!r}, want {name!r}")
             desc = fm.get("description", "")
