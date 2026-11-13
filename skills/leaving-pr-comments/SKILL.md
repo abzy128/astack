@@ -22,8 +22,10 @@ Actual comment starts here.
 For example `🤖 **Claude Opus 5.5 in Claude Code, on behalf of @abzy128**`.
 
 - Use the verified public name of the model that wrote the comment and the
-  harness it runs in (Claude Code, Codex, T3 Code, ...). If the harness does
-  not expose a model name, name only the harness. Do not guess.
+  harness it runs in (Claude Code, Codex, ...). T3 Code is the app, not the
+  harness: inside it, name the harness under it, Claude Code for Claude
+  models and Codex for GPT models. If the harness does not expose a model
+  name, name only the harness. Do not guess.
 - Use the user's login on that forge: `abzy128` on GitHub, `abzy` on
   `gitlab.erg.kz`. Check with `gh api user` or `glab api user` if unsure.
 

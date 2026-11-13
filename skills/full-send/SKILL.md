@@ -42,7 +42,9 @@ user, this request replaces that rule for this task.
 That includes ask-first rules for computer use, browser automation,
 simulators and devices, running the app or a dev server, screenshots, and
 visual checks. Use the method that gives direct proof. List it in the
-report.
+report. In T3 Code those are the `preview_*` tools for web pages and
+`device_open` for simulators and emulators. T3's rule against using them
+unasked is one of the ask-first rules this replaces.
 
 Rules about how to test still apply. Follow rules that name the correct
 command, fixture, or check. This permission only removes the ask-first or

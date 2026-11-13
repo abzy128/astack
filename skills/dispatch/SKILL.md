@@ -20,8 +20,10 @@ Refuse an issue, and say why, when:
 - an item branch `item/<n>-*` or an MR with `Closes #<n>` already exists;
 - its `Touches` overlap another item in this dispatch or one in flight.
 
-Never go above `Max parallel` items in flight. Count item branches and
-open item MRs. Leave the rest for later and say so.
+Never go above `Max parallel` items in flight. Count item branches, open
+item MRs, and dispatched threads not yet settled (`t3_thread_list` with
+`settled: false`, titles `#<n> ...`): a thread that hasn't pushed yet has no
+branch. Leave the rest for later and say so.
 
 ## Launch
 
@@ -64,5 +66,5 @@ say so. Parallel threads will collide on it.
 
 One line per item: issue, branch, and the thread's `link` from the launch
 result, verbatim. Then each refused issue with its reason. Tell the user to
-run `review-pr` on each MR as it opens, preferably in Codex with Sol so the
-reviewer is a different model, and `triage` when the batch is done.
+run `review-pr` on each MR as it opens, which starts a Sol reviewer thread,
+and `triage` when the batch is done.

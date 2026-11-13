@@ -40,7 +40,7 @@ labels only, so it works on GitLab Free.
 | `triage` | "triage" | Checks issues against MRs, fixes labels, flags drift, picks the next batch with no file overlap. Logs to the triage log issue. |
 | `dispatch` | "dispatch 31 34" | Starts each issue in its own T3 Code thread and worktree, running `implement`. |
 | `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
-| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity. Run it in Codex with Sol. |
+| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by Sol. In T3 Code it starts a Sol reviewer thread. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
 | `handoff` | "handoff" | Moves everything a long session knows into issues, ADRs, and a note before closing it. |
 
@@ -119,6 +119,7 @@ To update everything, including third-party skills from `npx skills`:
 - `python3` for the scripts.
 - `sol-loop` needs GPT Sol: `delegate_task` in T3 Code, native in Codex, or
   the `codex` CLI from Claude Code.
+- `dispatch` needs T3 Code. `review-pr` and `triage` use it when it's there.
 
 ## License
 
