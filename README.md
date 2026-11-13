@@ -38,7 +38,7 @@ labels only, so it works on GitLab Free.
 | `rfc` | "idea: ..." / "rfc" | Captures an idea as an `idea` issue, or thinks it through in an RFC that ends in ADRs and issues. |
 | `spec` | "spec <thing>" | Writes work-item issues a fresh agent can implement with no chat history. Extracts legacy behavior for replacements. |
 | `triage` | "triage" | Checks issues against MRs, fixes labels, flags drift, picks the next batch with no file overlap. Logs to the triage log issue. |
-| `dispatch` | "dispatch 31 34" | Starts each issue in its own worktree and tmux window, running `implement`. |
+| `dispatch` | "dispatch 31 34" | Starts each issue in its own T3 Code thread and worktree, running `implement`. |
 | `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
 | `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity. Run it in Codex with Sol. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |

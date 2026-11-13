@@ -5,8 +5,8 @@ description: Use when the user says "dispatch <issues>", or asks to start work i
 
 # Dispatch
 
-Start one implementer session per work item, each in its own worktree and
-tmux window. You only set up and launch. Do not implement anything.
+Start one implementer thread per work item in T3 Code, each in its own
+worktree. You only set up and launch. Do not implement anything.
 
 Read the layout, labels, issue format, and forge commands in
 [spec](../spec/SKILL.md).
@@ -20,34 +20,49 @@ Refuse an issue, and say why, when:
 - an item branch `item/<n>-*` or an MR with `Closes #<n>` already exists;
 - its `Touches` overlap another item in this dispatch or one in flight.
 
-Never go above `Max parallel` sessions in flight. Count item branches and
+Never go above `Max parallel` items in flight. Count item branches and
 open item MRs. Leave the rest for later and say so.
 
 ## Launch
 
-Slug the issue title (lowercase, `-`, at most 40 chars). Put worktrees next
-to the repo, in `../<repo>.wt/<n>-<slug>`:
+Dispatch runs in T3 Code. If `t3_thread_launch` isn't available, load it
+with ToolSearch. If it still isn't there, stop and say dispatch needs T3
+Code. Never fall back to tmux or a bare `claude` in the shell: those
+sessions don't show up in T3.
 
-```sh
-git fetch origin
-git worktree add -b item/<n>-<slug> ../<repo>.wt/<n>-<slug> origin/<default>
-tmux new-window -d -n <n> -c ../<repo>.wt/<n>-<slug> \
-  "claude 'Use the implement skill for issue #<n>. nihil obstat'"
+Slug the issue title (lowercase, `-`, at most 40 chars). `git fetch origin`,
+then call `t3_thread_launch` once per item:
+
+```json
+{
+  "title": "#<n> <issue title>",
+  "message": "Use the implement skill for issue #<n>. nihil obstat",
+  "workspaceStrategy": {
+    "type": "worktree",
+    "branch": "item/<n>-<slug>",
+    "baseRef": "origin/<default>",
+    "startFromOrigin": true
+  },
+  "clientRequestId": "dispatch-<repo>-<n>"
+}
 ```
 
-- Use `codex` instead of `claude` for an item when the user asks for it.
-- Launch inside the user's tmux session. If `$TMUX` is empty, create a
-  detached session named after the repo and say how to attach.
-- The default mode is `nihil obstat`: each session stops with its MR ready.
+- T3 makes the worktree and branch. Don't run `git worktree add` yourself.
+- Leave out `projectId`, `modelSelection`, and `runtimeMode` so each thread
+  inherits yours. Do not raise the runtime mode. The user's settings decide.
+- Use Codex for an item only when the user asks: call
+  `orchestrator_capabilities` and pass that model in `modelSelection`.
+- The default mode is `nihil obstat`: each thread stops with its MR ready.
   Use `full send` only when the dispatch request said so.
-- Do not add permission-bypass flags. The user's settings decide.
+- After an error or a lost reply, retry with the same `clientRequestId`.
+  Never launch an item twice.
 
 If the tests need fixed ports, a shared database, or another single resource,
-say so. Parallel sessions will collide on it.
+say so. Parallel threads will collide on it.
 
 ## Report
 
-One line per item: issue, branch, worktree, tmux window. Then each refused
-issue with its reason. Tell the user to run `review-pr` on each MR as it
-opens, preferably in Codex with Sol so the reviewer is a different model,
-and `triage` when the batch is done.
+One line per item: issue, branch, and the thread's `link` from the launch
+result, verbatim. Then each refused issue with its reason. Tell the user to
+run `review-pr` on each MR as it opens, preferably in Codex with Sol so the
+reviewer is a different model, and `triage` when the batch is done.

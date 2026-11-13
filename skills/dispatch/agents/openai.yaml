@@ -1,4 +1,4 @@
 interface:
   display_name: "Dispatch"
-  short_description: "Start work items in parallel worktrees and tmux windows"
+  short_description: "Start work items in parallel T3 Code threads and worktrees"
   default_prompt: "Use $dispatch for these work items."
