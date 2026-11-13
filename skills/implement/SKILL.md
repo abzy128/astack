@@ -23,9 +23,15 @@ was `dropped`, stop and ask. See "Asking the user" in [full-send](../full-send/S
 
 ## 2. Branch
 
-Work on `item/<n>-<slug>`. If `dispatch` made the worktree, you are on it
-already. Otherwise make one the way `dispatch` does. Never work on the
-default branch.
+Work on `item/<n>-<slug>`. If `dispatch` launched you, you are on it
+already. Otherwise make a worktree next to the repo:
+
+```sh
+git fetch origin
+git worktree add -b item/<n>-<slug> ../<repo>.wt/<n>-<slug> origin/<default>
+```
+
+Never work on the default branch.
 
 ## 3. Build to the acceptance
 
