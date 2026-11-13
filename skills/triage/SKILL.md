@@ -20,6 +20,8 @@ Read the layout, labels, issue format, and forge commands in
 - The triage log: the open `meta` issue titled `Triage log`. Its last comment
   is the previous report. If it doesn't exist, create it.
 - Item MRs merged or closed since that last comment.
+- In T3 Code, the dispatched threads: `t3_thread_list` with `settled: false`,
+  titles `#<n> ...`. Note each one's status and linked PRs.
 
 ## 2. Derive state
 
@@ -48,6 +50,10 @@ Flag these for the user:
 - An item MR that changes files outside its issue's `Touches`, beyond
   mechanical spill.
 - An item branch or MR whose issue is closed.
+- A dispatched thread that is `waiting`: it asked the user something. Give
+  its `link`.
+- A dispatched thread that `failed` or was `interrupted` with no MR. Give its
+  `link` and propose a re-dispatch.
 
 ## 3. Find drift
 

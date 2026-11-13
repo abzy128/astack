@@ -15,6 +15,24 @@ filing. This is the reviewer gate after filing, against the spec.
 "PR" means a GitHub pull request or a GitLab merge request. Pick the forge
 from the remote host, as in `file-pr`.
 
+## Where it runs
+
+The reviewer should be a different model from the author, usually GPT Sol.
+In T3 Code, if you are not Sol, don't review it yourself. Start the review
+in its own thread:
+
+1. Call `orchestrator_capabilities`. Pick the latest Sol on the Codex
+   provider unless the user named one. Do not hardcode an ID.
+2. Call `t3_thread_launch` with `title: "review <PR>"`, `message: "Use the
+   review-pr skill for <PR URL>."`, and that Sol in `modelSelection`. Leave
+   out `workspaceStrategy` and `runtimeMode`.
+3. Give the user the thread's `link` and stop.
+
+Use a thread, not `delegate_task`, so the user can go back to it for the
+re-review. If no Sol is offered, say so and ask whether to review with
+another model. Outside T3, review in this session, and say so if you are the
+author's model.
+
 ## Rules
 
 - Do not edit, commit, or push. You review; the author fixes.
@@ -32,6 +50,8 @@ from the remote host, as in `file-pr`.
   With no issue, review against the description and say so.
 - Every ADR the issue links, and any ADR whose subject the diff touches.
 - The legacy code the issue cites.
+- On GitHub in T3 Code, `read_pull_request_guide`. A guide is a map of the
+  change, not findings. Don't start one here.
 
 ## 2. Check
 
@@ -69,6 +89,10 @@ Spec deviations: ok | disputed: <which>
 If an open thread already covers a finding, reply there instead of posting it
 again. If the finding is a gap in the spec rather than in the code, also say
 so on the issue.
+
+On GitHub in T3 Code, call `write_pull_request_guides` for the PR after you
+post, so the user has a tour in the PR Guide tab when deciding the merge. If
+guides are off, skip it.
 
 ## 4. Re-review
 
