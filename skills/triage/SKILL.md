@@ -20,6 +20,11 @@ Read the layout, labels, issue format, and forge commands in
 - The triage log: the open `meta` issue titled `Triage log`. Its last comment
   is the previous report. If it doesn't exist, create it.
 - Item MRs merged or closed since that last comment.
+- RFCs that are still `status: exploring`: files in `RFCs` on the default
+  branch, and on `rfc/*` branches that are not merged. For each, note its
+  `date`, its last commit, its MR if one is open, and whether its Open
+  questions section is empty. If `RFCs` points at another repo, read them
+  there.
 - In T3 Code, the dispatched threads: `t3_thread_list` with `settled: false`,
   titles `#<n> ...`. Note each one's status and linked PRs.
 
@@ -78,7 +83,20 @@ Remove worktrees whose MR merged or closed (`git worktree remove`), then
 delete the local branch. Never remove a worktree with uncommitted changes;
 list it instead.
 
-## 6. Ideas
+## 6. Ideas and RFCs
+
+Every triage, list the RFCs that are still exploring. No issue tracks an RFC
+once it is open, so this list is the only reminder that one waits on the user.
+For each, propose one next step:
+
+- **Conclude** with `rfc`, when no open question would change the leaning.
+- **Answer a question first**: name the question, and who to ask or what to
+  check.
+- **Abandon**, when the problem went away or a later decision settled it.
+
+Call an RFC stale when it had no commit for 14 days. A merged RFC MR does not
+mean the RFC is decided; only its `status` does. Don't conclude or abandon an
+RFC without the user.
 
 Once a week, or when asked, list `idea` issues older than 14 days. For each,
 propose: spec it, open an RFC with `rfc`, or close it as `dropped`. Don't
@@ -90,7 +108,7 @@ Post it as a comment on the triage log (follow `leaving-pr-comments`), then
 show it to the user:
 
 1. **Needs you:** decisions, open questions, disputed reviews, stale work,
-   drafts waiting for approval. Options first, your recommendation first
+   drafts waiting for approval, RFCs waiting to be concluded. Options first, your recommendation first
    among them.
 2. **In flight:** issue, title, state, MR link.
 3. **Next batch:** each issue with one line on why now. End with the exact
