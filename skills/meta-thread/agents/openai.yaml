@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meta thread"
+  short_description: "Make this thread the pinned place to discuss and dispatch a repo's work"
+  default_prompt: "Use $meta-thread to make this the meta thread for this repo."
