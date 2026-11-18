@@ -38,6 +38,7 @@ labels only, so it works on GitLab Free.
 | `rfc` | "idea: ..." / "rfc" | Captures an idea as an `idea` issue, or thinks it through in an RFC that ends in ADRs and issues. |
 | `spec` | "spec <thing>" | Writes work-item issues a fresh agent can implement with no chat history. Extracts legacy behavior for replacements. |
 | `triage` | "triage" | Checks issues against MRs, fixes labels, flags drift, picks the next batch with no file overlap, lists RFCs waiting for a decision. Logs to the triage log issue. |
+| `meta-thread` | "meta thread" | Makes this thread the pinned place to discuss and dispatch a repo's work. Checks every fact against the forge and T3 before stating it, never from session memory. Reset it with `handoff` every couple of days. |
 | `dispatch` | "dispatch 31 34" | Starts each issue in its own T3 Code thread and worktree, running `implement`. |
 | `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
 | `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by Sol. In T3 Code it starts a Sol reviewer thread. |
@@ -64,6 +65,8 @@ Dependencies between skills:
   issue and MR comments.
 - `rfc` uses `adr` and `spec` to conclude. `handoff` uses `adr`, `spec`, and
   `rfc`. `backlog-setup` uses `spec` and `triage`.
+- `meta-thread` uses `triage`, `dispatch`, `rfc`, `spec`, `adr`, and
+  `review-pr`, and resets with `handoff`.
 - `adr`, `handoff`, `rfc`, and `backlog-setup` use `file-pr`. All workflow
   skills read the layout, labels, and issue format in `spec`.
 
