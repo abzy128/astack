@@ -21,7 +21,7 @@ ADRs: docs/adr/
 RFCs: docs/rfcs/
 Handoffs: docs/handoffs/
 Legacy: <path or repo of the system being replaced>
-Max parallel: 3
+Max parallel: 5
 ```
 
 Missing lines use the defaults above. `Legacy` exists only in projects that
