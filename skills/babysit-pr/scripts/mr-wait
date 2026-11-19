@@ -62,7 +62,8 @@ MAX_FAILED_POLLS = 10
 NO_PIPELINE_GRACE = 90
 TRANSIENT = re.compile(
     r"HTTP (5\d\d|429)|50[234]|429|rate limit|timed? ?out|connection (reset|refused)|EOF|"
-    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout",
+    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout|dial tcp|proxyconnect|"
+    r"no route to host|network is unreachable|deadline exceeded",
     re.IGNORECASE,
 )
 PENDING = {"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"}
@@ -93,14 +94,15 @@ def api(host: str, path: str) -> Any:
     delay = 2
     for attempt in range(5):
         proc = subprocess.run(["glab", "api", "--hostname", host, path], capture_output=True, text=True)
-        transient = proc.returncode != 0 and bool(TRANSIENT.search(proc.stderr))
+        # glab wraps long errors across lines; collapse them so matches and messages hold.
+        stderr = re.sub(r"^ERROR\s+", "", " ".join(proc.stderr.split()))
+        transient = proc.returncode != 0 and bool(TRANSIENT.search(stderr))
         if proc.returncode == 0:
             try:
                 return json.loads(proc.stdout)
             except ValueError:
                 raise ApiError(f"glab api {path}: not JSON", True)
-        lines = [line.strip() for line in proc.stderr.strip().splitlines() if line.strip()]
-        message = lines[-1] if lines else f"glab exited {proc.returncode}"
+        message = stderr[-300:] or f"glab exited {proc.returncode}"
         if not transient or attempt == 4:
             raise ApiError(f"{path}: {message}", transient)
         log(f"glab api {path}: {message}; retry in {delay}s")

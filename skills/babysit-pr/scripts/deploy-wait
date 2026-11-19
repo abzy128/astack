@@ -48,7 +48,8 @@ from urllib.parse import quote
 
 TRANSIENT = re.compile(
     r"HTTP (5\d\d|429)|rate limit|timed? ?out|connection (reset|refused)|EOF|"
-    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout",
+    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout|dial tcp|proxyconnect|"
+    r"no route to host|network is unreachable|deadline exceeded",
     re.IGNORECASE,
 )
 # Seconds to wait for the first pipeline or check to appear.
@@ -87,8 +88,10 @@ def run_json(cmd: list[str]) -> Any:
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode == 0:
             return json.loads(proc.stdout) if proc.stdout.strip() else None
-        message = (proc.stderr.strip().splitlines() or [f"{cmd[0]} exited {proc.returncode}"])[-1]
-        transient = bool(TRANSIENT.search(proc.stderr))
+        # glab wraps long errors across lines; collapse them so matches and messages hold.
+        stderr = re.sub(r"^ERROR\s+", "", " ".join(proc.stderr.split()))
+        message = stderr[-300:] or f"{cmd[0]} exited {proc.returncode}"
+        transient = bool(TRANSIENT.search(stderr))
         if not transient or attempt == 4:
             raise ApiError(f"{' '.join(cmd[:4])}: {message}", transient)
         log(f"{message}; retry in {delay}s")
@@ -348,16 +351,15 @@ def main() -> None:
     if args.kube not in ("auto", "none") and args.kube.count("/") != 2:
         done(2, "deploy-wait: --kube takes auto, none, or CONTEXT/NAMESPACE/DEPLOYMENT")
     host, repo = args.hostname, args.repo
-    checkout = None
-    if repo and os.path.isdir(repo):
-        checkout, repo = repo, None
+    # A checkout directory stands for its origin remote. A directory without
+    # one (say, a relative group/project folder) stays a forge path.
+    checkout = remote_project(repo) if repo and os.path.isdir(repo) else None
+    if checkout:
+        host, repo = host or checkout[0], checkout[1]
     if not host or not repo:
-        found = remote_project(checkout)
+        found = remote_project()
         if not found:
-            where = checkout or "the current directory"
-            done(2, f"deploy-wait: no --repo/--hostname given and {where} has no origin remote")
-        if checkout and host and host != found[0]:
-            done(2, f"deploy-wait: --hostname {host} does not match {checkout}'s origin ({found[0]})")
+            done(2, "deploy-wait: no --repo/--hostname and no origin remote here")
         host, repo = host or found[0], repo or found[1]
     deadline = Deadline(args.timeout)
     if host == "github.com":
