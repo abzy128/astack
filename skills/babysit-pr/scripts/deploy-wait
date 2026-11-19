@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """deploy-wait: wait for CI and the deploy of one commit, after a merge.
 
-  deploy-wait <sha> [--repo path] [--hostname host] [--ref branch]
+  deploy-wait <sha> [--repo group/project|checkout-dir] [--hostname host] [--ref branch]
               [--kube auto|none|CONTEXT/NAMESPACE/DEPLOYMENT] [--timeout 1800]
 
 Run it on the merge (or squash) commit once a PR or MR lands. The forge comes
-from --hostname or the current checkout's origin remote: github.com means
-GitHub, anything else means GitLab.
+from --hostname or the checkout's origin remote: github.com means GitHub,
+anything else means GitLab. --repo takes the forge path (group/project or
+owner/name) or a local checkout directory, whose origin remote is used.
 
 GitLab: waits for the commit's pipelines (only on --ref when given). When they
 pass, it reads each successful deploy job's log for Helm's `Release "<name>"`
@@ -26,7 +27,8 @@ Exit codes
   0  CI passed and every deploy found was verified (or the pipeline had no
      deploy job)
   1  something failed or needs a person: a failed or canceled job, a manual
-     deploy job, a failed rollout, an old image, or the timeout
+     deploy job, a failed rollout, an old image, the timeout, or an API error
+     that is not transient (a wrong --repo, no access) or keeps failing
   2  bad arguments
   3  nothing could be verified: no CI ran for the commit, or no kube context
      reaches the deployed namespace. Report the deploy as unverified
@@ -36,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -45,11 +48,14 @@ from urllib.parse import quote
 
 TRANSIENT = re.compile(
     r"HTTP (5\d\d|429)|rate limit|timed? ?out|connection (reset|refused)|EOF|"
-    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout",
+    r"temporar|no such host|could not resolve|TLS handshake|i/o timeout|dial tcp|proxyconnect|"
+    r"no route to host|network is unreachable|deadline exceeded",
     re.IGNORECASE,
 )
 # Seconds to wait for the first pipeline or check to appear.
 APPEAR_TIMEOUT = 300
+# Polls in a row that may fail on transient errors before giving up.
+MAX_FAILED_POLLS = 10
 GITLAB_PENDING = {"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"}
 GITHUB_FAILED = {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale", "error"}
 
@@ -57,7 +63,9 @@ Json = dict[str, Any]
 
 
 class ApiError(Exception):
-    pass
+    def __init__(self, message: str, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
 
 
 def log(message: str) -> None:
@@ -80,17 +88,20 @@ def run_json(cmd: list[str]) -> Any:
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode == 0:
             return json.loads(proc.stdout) if proc.stdout.strip() else None
-        message = (proc.stderr.strip().splitlines() or [f"{cmd[0]} exited {proc.returncode}"])[-1]
-        if not TRANSIENT.search(proc.stderr) or attempt == 4:
-            raise ApiError(f"{' '.join(cmd[:4])}: {message}")
+        # glab wraps long errors across lines; collapse them so matches and messages hold.
+        stderr = re.sub(r"^ERROR\s+", "", " ".join(proc.stderr.split()))
+        message = stderr[-300:] or f"{cmd[0]} exited {proc.returncode}"
+        transient = bool(TRANSIENT.search(stderr))
+        if not transient or attempt == 4:
+            raise ApiError(f"{' '.join(cmd[:4])}: {message}", transient)
         log(f"{message}; retry in {delay}s")
         time.sleep(delay)
         delay *= 2
     raise AssertionError("unreachable")
 
 
-def remote_project() -> tuple[str, str] | None:
-    proc = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+def remote_project(cwd: str | None = None) -> tuple[str, str] | None:
+    proc = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True, cwd=cwd)
     url = proc.stdout.strip()
     match = (
         re.fullmatch(r"[\w.-]+@([\w.-]+):(.+?)(?:\.git)?/?", url)
@@ -98,6 +109,24 @@ def remote_project() -> tuple[str, str] | None:
         or re.fullmatch(r"https?://(?:[^@/]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", url)
     )
     return (match.group(1), match.group(2)) if match else None
+
+
+class PollFailures:
+    """Stop at once on a permanent API error, or after many transient ones in a row."""
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def ok(self) -> None:
+        self.count = 0
+
+    def failed(self, error: ApiError) -> None:
+        if not error.transient:
+            done(1, f"deploy-wait stopped: {error}")
+        self.count += 1
+        log(f"poll failed ({self.count}/{MAX_FAILED_POLLS}): {error}")
+        if self.count >= MAX_FAILED_POLLS:
+            done(1, f"deploy-wait stopped: forge unreachable for {self.count} polls (VPN down?): {error}")
 
 
 class Deadline:
@@ -174,11 +203,13 @@ def gitlab(host: str, repo: str, sha: str, ref: str | None, kube: str, deadline:
 
     query = f"{project}/pipelines?sha={sha}&per_page=50" + (f"&ref={quote(ref, safe='')}" if ref else "")
     reported: set[str] = set()
+    failures = PollFailures()
     while True:
         try:
             pipelines = get(query)
+            failures.ok()
         except ApiError as error:
-            log(f"poll failed: {error}")
+            failures.failed(error)
             pipelines = None
         if pipelines == []:
             if deadline.elapsed() > APPEAR_TIMEOUT:
@@ -256,6 +287,7 @@ def github(repo: str, sha: str, kube: str, deadline: Deadline) -> NoReturn:
         return run_json(["gh", "api", path])
 
     reported: set[str] = set()
+    failures = PollFailures()
     previous: Any = None
     stable = 0
     while True:
@@ -268,8 +300,9 @@ def github(repo: str, sha: str, kube: str, deadline: Deadline) -> NoReturn:
                 state = latest[0]["state"] if latest else "pending"
                 url = (latest[0].get("environment_url") or latest[0].get("log_url")) if latest else ""
                 deployments.append({"name": d["environment"], "state": state, "url": url or ""})
+            failures.ok()
         except ApiError as error:
-            log(f"poll failed: {error}")
+            failures.failed(error)
             deadline.check(f"checks on {sha[:8]}")
             time.sleep(20)
             continue
@@ -307,7 +340,7 @@ def github(repo: str, sha: str, kube: str, deadline: Deadline) -> NoReturn:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="deploy-wait", description="Wait for CI and the deploy of one commit.")
     parser.add_argument("sha", nargs="?", help="full commit sha (the merge or squash commit)")
-    parser.add_argument("--repo", help="owner/name or group/project (default: the current checkout)")
+    parser.add_argument("--repo", help="group/project, owner/name, or a checkout directory (default: the current checkout)")
     parser.add_argument("--hostname", help="forge host (default: the current checkout)")
     parser.add_argument("--ref", help="GitLab: only pipelines on this branch")
     parser.add_argument("--kube", default="auto", help="auto, none, or CONTEXT/NAMESPACE/DEPLOYMENT")
@@ -318,6 +351,11 @@ def main() -> None:
     if args.kube not in ("auto", "none") and args.kube.count("/") != 2:
         done(2, "deploy-wait: --kube takes auto, none, or CONTEXT/NAMESPACE/DEPLOYMENT")
     host, repo = args.hostname, args.repo
+    # A checkout directory stands for its origin remote. A directory without
+    # one (say, a relative group/project folder) stays a forge path.
+    checkout = remote_project(repo) if repo and os.path.isdir(repo) else None
+    if checkout:
+        host, repo = host or checkout[0], checkout[1]
     if not host or not repo:
         found = remote_project()
         if not found:
