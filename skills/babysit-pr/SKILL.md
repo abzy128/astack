@@ -91,10 +91,13 @@ one.
 ### `deploy-wait` (after the merge, both forges)
 
 ```bash
-deploy-wait <merge-commit-sha> [--repo path] [--hostname host] [--ref <target-branch>] [--kube auto|none|CONTEXT/NAMESPACE/DEPLOYMENT]
+deploy-wait <merge-commit-sha> [--repo group/project|checkout-dir] [--hostname host] [--ref <target-branch>] [--kube auto|none|CONTEXT/NAMESPACE/DEPLOYMENT]
 ```
 
-Pass the full merge or squash commit sha and the target branch as `--ref`. On
+Pass the full merge or squash commit sha and the target branch as `--ref`.
+`--repo` is the forge path (`fair/fair-hyperion`) or a local checkout, whose
+origin remote is used; leave it out inside the checkout. A wrong project or
+missing access stops it at once with exit 1. On
 GitLab it waits for that commit's pipelines, then reads each deploy job's log
 for the Helm release and namespace, finds a kube context that can read that
 Deployment, and runs `kubectl rollout status`. It also checks that a sha-tagged
