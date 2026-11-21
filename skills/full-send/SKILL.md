@@ -122,6 +122,32 @@ the PR as merged. Merge through branch protection as configured. Never use
 `--admin` or other bypasses. You can ignore automated reviews that request
 "needs human review" if you have high confidence in your changes.
 
+### After a rebase
+
+A rebase gives the branch new commits and fails no check, so it is easy to
+merge code that nobody proved or reviewed. Try this check to tell whether
+your proof and the `sol-loop` verdict still describe the code. It is a note,
+not part of the gate.
+
+```sh
+git diff --no-ext-diff "$(git merge-base origin/<target> HEAD)" HEAD | git patch-id --verbatim
+```
+
+Record the first field when proof and review finish. Run it again after
+each rebase, before the merge.
+
+- **Same id:** your change is the same patch. The review verdict stands.
+  Rerun the checks anyway. The id only covers your lines, so it cannot see
+  the target branch changing a function you call.
+- **Different id:** a conflict fix or a new commit changed the patch. Diff
+  the old head against the new one, prove what changed again, and run one
+  more `sol-loop` round if behavior code changed.
+
+`--no-ext-diff` matters: with a diff tool such as `difft` configured, the id
+comes back empty. `--verbatim` matters too: the other modes ignore
+whitespace, even inside a string. A changed id can also be a false alarm,
+when the target branch edited lines right next to yours.
+
 ## After the merge
 
 A merge is not the end when it deploys. Run `deploy-wait <merge-sha> --ref
