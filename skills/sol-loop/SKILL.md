@@ -84,9 +84,10 @@ perf, extra compat: nits.
 blocker = intended case wrong. should = real bug callers will hit, in intent. nit = rest.
 Every blocker and should needs a repro: one command or test I can run from the
 repo root, the output you expect now, and the output the intent requires. Run
-it yourself if your sandbox allows, and say whether you did. A finding you
-cannot give a repro for is a nit. Exception: security or data loss, which you
-label unproven and keep.
+it yourself if your sandbox allows, and say whether you did. For a mismatch
+between two files, the repro is a command that prints both passages. A
+finding you cannot give a repro for is a nit. Exception: security, auth, or
+data loss, which you label unproven and keep.
 Reply:
 VERDICT: APPROVE or CHANGES
 S1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion> (stable ids)
@@ -147,4 +148,4 @@ Add `on <effort>` only if verified.
 
 Report: rounds, model, what Sol changed, diff size before/after, fixed and
 declined findings with reasons, which findings a repro proved, any unproven
-security or data-loss finding, usage if exposed (else say not), pushed or not.
+security, auth, or data-loss finding, usage if exposed (else say not), pushed or not.
