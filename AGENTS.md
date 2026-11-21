@@ -48,6 +48,9 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
 - `dev` is the default branch. Never commit to it directly.
 - For each change, branch from the latest `dev` (`feat/...`, `fix/...`,
   `docs/...`), commit, push, and open a PR into `dev` with the `file-pr` skill.
+- Edit in a worktree (`git worktree add -b <branch> ../astack.wt/<topic>
+  origin/dev`), never in this checkout. The installed links point here, so a
+  half-written skill on a feature branch is live for every other thread.
 - Merge it yourself with a merge commit (`gh pr merge --merge
   --delete-branch`) once the change is proven and the lint check is green.
   Lint only checks shape, so the proof of behavior is yours. Then pull `dev`.
