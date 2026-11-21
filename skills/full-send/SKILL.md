@@ -91,6 +91,12 @@ reproduction, a screenshot. Use the most direct proof the change allows:
 - Run the checks that the repo's CI runs (typecheck, lint, tests).
 - Add one focused test that fails without the fix, when the behavior has none
   and the repo has a test setup.
+- When the repo's `AGENTS.md` has a `Verification` section, follow the doc it
+  names, usually `docs/verify/README.md`: start the app with its `up`
+  script, run `doctor`, drive the feature you changed, and keep the
+  evidence. A FAIR repo without one can get it from the
+  `fair-verification-setup` skill. That is its own MR, so offer it in the
+  report instead of doing it inside this task.
 - For UI and runtime behavior, run the app and look at the change. Green mocked
   tests do not prove that the user experience works. Attach screenshots to the
   PR when they help and you have a way to upload them.
