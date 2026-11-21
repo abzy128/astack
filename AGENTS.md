@@ -82,3 +82,8 @@ To pull in tstack changes, `git -C ~/dev/pingdotgg/tstack pull`, then
 that hash in the same PR as the port, even when nothing was worth taking. Port the idea, not the text: these skills diverged on purpose
 (GitLab support, deploy verification, attribution format, no `council` or
 `takeover`).
+
+Some skills port ideas from pstack (https://github.com/cursor/plugins, folder
+`pstack`). README's "Ideas from pstack" lists them. Last read: `792440e`.
+Same rule: the idea, not the text. Its shipping and babysit rules contradict
+these, and it has no GitLab or deploy support, so never install it alongside.
