@@ -15,8 +15,12 @@ change that looks right from one file should be right for the whole repo.
 
 ## 1. Find the mistake classes
 
-Start from what you were handed: a lesson from `reflect`, or the user's
-correction. Then read the record for more of the same kind:
+When `reflect` called you, the user approved specific lessons. Enforce only
+those. Skip the search below, and list any other class you notice in the
+report, for the user to approve separately.
+
+Otherwise start from the user's correction, then read the record for more
+of the same kind:
 
 - Reverts and fix-up commits: `git log --oneline -200`, and
   `git log --grep='^Revert\|fix' -i`.
@@ -78,8 +82,8 @@ broken again is a repeat: move it up a level in the same change.
 
 ## 5. Ship
 
-One commit per class. When `reflect` called you, commit into its worktree
-and let it file the PR. Otherwise file the PR or MR with `file-pr` and
+One commit per class. When `reflect` called you, commit only the approved
+lessons into its worktree and let it file the PR. Otherwise file the PR or MR with `file-pr` and
 follow the repo's `AGENTS.md` for merging. Outside the user's own repos,
 leave it open.
 

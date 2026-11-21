@@ -109,8 +109,9 @@ workflow.
   `correct`. Here `reflect` files the PR itself, in the repo that owns the
   lesson.
 - **Review findings need a repro.** In `sol-loop` and `review-pr`, a blocker
-  or should comes with a command and the wrong output it prints. A finding
-  nobody could reproduce is a nit, except security, auth, and data-loss
+  or should comes with a command and the wrong output it prints or should
+  print. The author runs a repro the reviewer could not. A finding nobody
+  could reproduce is a nit, except security, auth, and data-loss
   findings, which stay visible as unproven. After pstack's `interrogate`.
 
 ## Install
