@@ -113,6 +113,9 @@ workflow.
   print. The author runs a repro the reviewer could not. A finding nobody
   could reproduce is a nit, except security, auth, and data-loss
   findings, which stay visible as unproven. After pstack's `interrogate`.
+- **A patch-id check after a rebase,** as a note in `full-send`, to tell
+  whether earlier proof and review still describe the code. After pstack's
+  shipping playbook.
 
 ## Install
 
