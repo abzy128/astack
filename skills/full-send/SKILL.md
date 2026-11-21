@@ -130,7 +130,7 @@ your proof and the `sol-loop` verdict still describe the code. It is a note,
 not part of the gate.
 
 ```sh
-git diff --no-ext-diff "$(git merge-base origin/<target> HEAD)" HEAD | git patch-id --stable
+git diff --no-ext-diff "$(git merge-base origin/<target> HEAD)" HEAD | git patch-id --verbatim
 ```
 
 Record the first field when proof and review finish. Run it again after
@@ -144,8 +144,9 @@ each rebase, before the merge.
   more `sol-loop` round if behavior code changed.
 
 `--no-ext-diff` matters: with a diff tool such as `difft` configured, the id
-comes back empty. A changed id can also be a false alarm, when the target
-branch edited lines right next to yours.
+comes back empty. `--verbatim` matters too: the other modes ignore
+whitespace, even inside a string. A changed id can also be a false alarm,
+when the target branch edited lines right next to yours.
 
 ## After the merge
 
