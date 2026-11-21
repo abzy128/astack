@@ -74,15 +74,24 @@ Severities match `sol-loop`. blocker = the intended behavior is wrong, or a
 contract or ADR is broken. should = a real bug callers will hit. nit = the
 rest.
 
+A finding about behavior needs a repro you ran in the worktree: a failing
+test, a script, or a command, with the output it printed and the output the
+spec requires. If you could not make it fail, post it as a nit and say it is
+unproven. Unproven security, auth, or data-loss findings keep their
+severity, marked `unproven`, so the user sees them. Findings read off the
+artifacts need no run: a missing test, a Contract mismatch, an ADR
+violation, a file outside `Touches`. Cite the line instead.
+
 ## 3. Post
 
 Follow `leaving-pr-comments`. Post inline comments for findings tied to a
-line, then one top-level summary:
+line. Put the repro command and its output in the comment, so the author can
+rerun it. Then post one top-level summary:
 
 ```
 VERDICT: APPROVE | CHANGES
 Acceptance: <proved>/<total>
-Findings: <b> blocker, <s> should, <n> nit
+Findings: <b> blocker, <s> should, <n> nit, <u> unproven
 Spec deviations: ok | disputed: <which>
 ```
 

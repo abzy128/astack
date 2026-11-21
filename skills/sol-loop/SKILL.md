@@ -22,7 +22,8 @@ of scope creep and don't be scared to push back.
 - Stop early if a round returns only nits. Declined nits and comment,
   doc, or format-only fixes need no new round.
 - One reviewer only. Sol must not start subagents or reviewers.
-- Keep a ledger: id, severity, outcome, usage if returned. Never guess it.
+- Keep a ledger: id, severity, proven or unproven, outcome, usage if returned.
+  Never guess it.
 
 ## 1. Scope
 
@@ -81,15 +82,35 @@ Skip style unless it hides a bug. Hold to the smallest change. Flag code,
 tests, or guards the intent does not need. Other paths, rare cases, small
 perf, extra compat: nits.
 blocker = intended case wrong. should = real bug callers will hit, in intent. nit = rest.
+Every blocker and should needs a repro: one command or test I can run from the
+repo root, the output you expect now, and the output the intent requires. Run
+it yourself if your sandbox allows, and say whether you did. A finding you
+cannot give a repro for is a nit. Exception: security or data loss, which you
+label unproven and keep.
 Reply:
 VERDICT: APPROVE or CHANGES
 S1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion> (stable ids)
+   Repro: <command> Now: <output> Want: <output> Ran: yes|no
 ```
 
 ## 3. Answer findings
 
 Check each finding and severity yourself. Another path, rare case, or
 small cost is a nit, whatever label it came with.
+
+Run each repro before you answer the finding. Sol often runs read-only and
+cannot run it, so the run is yours. A review that only reads the diff sounds
+right whether or not it is.
+
+- The repro shows the wrong output: the finding is proven. Keep the command
+  as the test for the fix when the repo has a test setup.
+- It passes, or will not run: the finding is unproven. Treat it as a nit and
+  answer with the output you got.
+- A blocker or should came with no repro: write one yourself if it is
+  cheap. Otherwise it is a nit.
+- Unproven security, auth, or data-loss findings are the exception. Do not
+  drop them. Fix them, or list them in the report as unproven so the user
+  sees them.
 
 - Agree: smallest fix. Prefer delete or narrow over new lock, cache,
   helper, or option. Fix the case that happened. Add one focused test
@@ -125,4 +146,5 @@ to its description, above the `Created with` line:
 Add `on <effort>` only if verified.
 
 Report: rounds, model, what Sol changed, diff size before/after, fixed and
-declined findings with reasons, usage if exposed (else say not), pushed or not.
+declined findings with reasons, which findings a repro proved, any unproven
+security or data-loss finding, usage if exposed (else say not), pushed or not.
