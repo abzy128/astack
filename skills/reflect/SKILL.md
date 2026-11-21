@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: Use when the user says "reflect", or asks to turn what this session learned into changes to skills or agent instructions.
+description: Use when the user says "reflect" on its own, or asks to capture what this session learned as changes to skills or agent instructions. Not for "reflect" as an ordinary verb, as in "make the tests reflect the new API".
 ---
 
 # Reflect
@@ -53,7 +53,8 @@ The repos and their rules are in the global instructions and in each repo's
 `AGENTS.md`. fair-skills is a team repo, so nothing personal goes there.
 
 - If a lint, type, test, or script could enforce the lesson, do not write
-  prose. Hand it to `mistake-proof`.
+  prose. Put it on the Enforce list. After approval, apply it with
+  `mistake-proof` in the destination's worktree.
 - A skill that did not fire gets its description changed, not its body.
 - Prefer changing or deleting a line over adding one. Prefer an existing
   skill over a new one. A new skill needs a reason no existing skill can hold
@@ -77,7 +78,9 @@ valid result. Say so and stop.
 
 ## 5. Ship
 
-One PR or MR per destination repo.
+One PR or MR per destination repo. Enforce items go in the same PR as that
+repo's other edits. `mistake-proof` does its work there and does not file its
+own.
 
 Never edit a skills checkout in place. The installed links point at it, so a
 half-written skill is live for every other thread. Never commit the lesson

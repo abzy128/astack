@@ -51,10 +51,11 @@ the check must be one command an agent runs locally, named in the repo's
 
 ## 3. Prove each check
 
-For every new check, show it fails on a real past mistake: check out or
-recreate the bad change, run the check, and watch it fail with the message
-you wrote. Then show it passes on the current code. A check you never saw
-fail proves nothing.
+For every new check, show it fails on a real past mistake. The old commit
+does not contain your check, so do not check it out. Replay the mistake on
+top of your branch in a scratch worktree, run the check, and watch it fail
+with the message you wrote. Remove the mistake and watch it pass. A check
+you never saw fail proves nothing.
 
 Exceptions go on the offending line, with a reason. Never weaken the check
 for the whole repo to let one case through.
@@ -77,8 +78,10 @@ broken again is a repeat: move it up a level in the same change.
 
 ## 5. Ship
 
-One commit per class. File the PR or MR with `file-pr` and follow the repo's
-`AGENTS.md` for merging. Outside the user's own repos, leave it open.
+One commit per class. When `reflect` called you, commit into its worktree
+and let it file the PR. Otherwise file the PR or MR with `file-pr` and
+follow the repo's `AGENTS.md` for merging. Outside the user's own repos,
+leave it open.
 
 Report each class with its evidence, the level you picked, why a higher
 level did not work, and the output of the check failing on the past mistake.
