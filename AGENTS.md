@@ -48,6 +48,9 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
 - `dev` is the default branch. Never commit to it directly.
 - For each change, branch from the latest `dev` (`feat/...`, `fix/...`,
   `docs/...`), commit, push, and open a PR into `dev` with the `file-pr` skill.
+- Edit in a worktree (`git worktree add -b <branch> ../astack.wt/<topic>
+  origin/dev`), never in this checkout. The installed links point here, so a
+  half-written skill on a feature branch is live for every other thread.
 - Merge it yourself with a merge commit (`gh pr merge --merge
   --delete-branch`) once the change is proven and the lint check is green.
   Lint only checks shape, so the proof of behavior is yours. Then pull `dev`.
@@ -82,3 +85,8 @@ To pull in tstack changes, `git -C ~/dev/pingdotgg/tstack pull`, then
 that hash in the same PR as the port, even when nothing was worth taking. Port the idea, not the text: these skills diverged on purpose
 (GitLab support, deploy verification, attribution format, no `council` or
 `takeover`).
+
+Some skills port ideas from pstack (https://github.com/cursor/plugins, folder
+`pstack`). README's "Ideas from pstack" lists them. Last read: `792440e`.
+Same rule: the idea, not the text. Its shipping and babysit rules contradict
+these, and it has no GitLab or deploy support, so never install it alongside.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mistake-proof"
+  short_description: "Enforce a repeated agent mistake in code instead of in instructions"
+  default_prompt: "Use $mistake-proof on this repo."

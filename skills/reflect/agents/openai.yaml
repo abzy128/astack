@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reflect"
+  short_description: "Turn what this session learned into skill and instruction edits"
+  default_prompt: "Use $reflect on this session."

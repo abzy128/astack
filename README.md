@@ -16,6 +16,8 @@ merging deploys to Kubernetes.
 | `babysit-pr` | "babysit" | Watches a PR or MR through CI and review, then the pipeline and k8s rollout after the merge. |
 | `modernize` | "modernize" | Rebases an old PR, MR, or branch and decides if it should still exist. Knows FAIR's legacy-repo drift. |
 | `leaving-pr-comments` | (automatic) | Every comment an agent posts for me names the model and harness. |
+| `reflect` | "reflect" | Turns what a session learned into edits to the skill or `AGENTS.md` that should have known it, from any repo's thread. Proposes the list, then files the PR. |
+| `mistake-proof` | "mistake-proof" | Makes a repeated agent mistake impossible in a repo: architecture first, then types, a lint, a test, and an instruction last. Proves each check fails on a real past mistake. |
 
 ### Project workflow
 
@@ -67,6 +69,8 @@ Dependencies between skills:
   `rfc`. `backlog-setup` uses `spec` and `triage`.
 - `meta-thread` uses `triage`, `dispatch`, `rfc`, `spec`, `adr`, and
   `review-pr`, and resets with `handoff`.
+- `reflect` uses `mistake-proof` and `file-pr`. `mistake-proof` uses
+  `file-pr`.
 - `adr`, `handoff`, `rfc`, and `backlog-setup` use `file-pr`. All workflow
   skills read the layout, labels, and issue format in `spec`.
 
@@ -94,6 +98,24 @@ Dependencies between skills:
 - **`full-stop` is `nihil-obstat`.** "Full stop" read like an order to stop,
   and like ordinary emphasis. A Latin phrase never triggers by accident.
 - Dropped: `council` and `takeover`.
+
+## Ideas from pstack
+
+Ported from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+as ideas, not text. astack keeps its own shipping rules and its issue
+workflow.
+
+- **`reflect`** and **`mistake-proof`**, after pstack's `reflect` and
+  `correct`. Here `reflect` files the PR itself, in the repo that owns the
+  lesson.
+- **Review findings need a repro.** In `sol-loop` and `review-pr`, a blocker
+  or should comes with a command and the wrong output it prints or should
+  print. The author runs a repro the reviewer could not. A finding nobody
+  could reproduce is a nit, except security, auth, and data-loss
+  findings, which stay visible as unproven. After pstack's `interrogate`.
+- **A patch-id check after a rebase,** as a note in `full-send`, to tell
+  whether earlier proof and review still describe the code. After pstack's
+  shipping playbook.
 
 ## Install
 
@@ -126,4 +148,5 @@ To update everything, including third-party skills from `npx skills`:
 
 ## License
 
-[MIT](LICENSE). Original skills © Theo Browne.
+[MIT](LICENSE). Original skills © Theo Browne. Some ideas come from pstack,
+MIT, © Lauren Tan.
