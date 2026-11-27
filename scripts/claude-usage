@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Summarize Claude Code usage from local transcripts and T3 Code's thread DB.
+
+Usage: scripts/claude-usage [--since YYYY-MM-DD]
+
+Reads ~/.claude/projects/*/*.jsonl (kept ~30 days) and
+~/.t3/userdata/statev2.sqlite (kept longer). Read-only. Stdlib only.
+Sessions are split into: human (you typed the first prompt), dispatched
+(another agent did), eval-judge, and t3 helpers (titles, branch names), so
+automation doesn't drown the numbers. See docs/usage/ for past reports.
+"""
+import collections, datetime, glob, json, os, re, sqlite3, statistics as st, sys
+
+C = collections.Counter
+HOME = os.path.expanduser("~")
+TZ = datetime.datetime.now().astimezone().tzinfo
+since = sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else ""
+INJECTED = ("Delegated task node", "Update on pull request", "Note: the T3 server",
+            "One-off follow-up", "[T3 Code", "Act as the")
+WAIT_TOOLS = r"t3_thread_wait|t3_background_wait|watch_pull_request|task_status"
+
+
+def parse(path):
+    s = dict(entry=C(), cwd="", prompts=[], tools=C(), skills=C(), bash=C(),
+             modes=C(), models=C(), out=0, compacts=0, errors=0, ts=[], waits=[])
+    seen, pending = set(), {}
+    for line in open(path, errors="replace"):
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if o.get("entrypoint"):
+            s["entry"][o["entrypoint"]] += 1
+        s["cwd"] = s["cwd"] or o.get("cwd", "")
+        if o.get("timestamp"):
+            s["ts"].append(o["timestamp"])
+        if o.get("type") == "system" and o.get("subtype") == "compact_boundary":
+            s["compacts"] += 1
+        if o.get("isSidechain"):
+            continue
+        m = o.get("message") or {}
+        c = m.get("content")
+        if o.get("type") == "user":
+            if o.get("permissionMode"):
+                s["modes"][o["permissionMode"]] += 1
+            texts = [c] if isinstance(c, str) else [
+                b.get("text", "") for b in c or [] if b.get("type") == "text"]
+            for b in c if isinstance(c, list) else []:
+                if b.get("type") == "tool_result":
+                    s["errors"] += bool(b.get("is_error"))
+                    if b.get("tool_use_id") in pending:
+                        body = json.dumps(b.get("content"))
+                        bad = b.get("is_error") or "timedOut" in body and re.search(r'timedOut\W+true', body)
+                        s["waits"].append((pending.pop(b["tool_use_id"]), o.get("timestamp", ""), bool(bad)))
+            for t in texts:
+                if t.startswith("<command-name>"):
+                    mm = re.search(r"<command-name>/?([^<]+)<", t)
+                    s["skills"]["/" + mm.group(1) if mm else "?"] += 1
+                elif t and not t.startswith(("<", "Caveat:", "[Request interrupted")) \
+                        and not o.get("isMeta") and not o.get("isCompactSummary") \
+                        and not o.get("toolUseResult"):
+                    s["prompts"].append((o.get("timestamp"), t))
+        elif o.get("type") == "assistant":
+            if m.get("model") and m["model"] != "<synthetic>":
+                s["models"][m["model"]] += 1
+            if m.get("id") not in seen:
+                seen.add(m.get("id"))
+                s["out"] += (m.get("usage") or {}).get("output_tokens") or 0
+            for b in c or []:
+                if b.get("type") != "tool_use":
+                    continue
+                n, i = b.get("name", ""), b.get("input") or {}
+                s["tools"][n] += 1
+                if n == "Skill":
+                    s["skills"][i.get("skill", "?")] += 1
+                if n == "Bash":
+                    cmd = re.sub(r"^(cd\s+\S+\s*(&&|;)\s*)+", "", (i.get("command") or "").strip())
+                    words = [w for w in re.split(r"[\s;|&]+", cmd) if w and "=" not in w]
+                    s["bash"][os.path.basename(words[0]) if words else "?"] += 1
+                if n.endswith("delegate_task"):
+                    t = i.get("target") or {}
+                    s["skills"]["delegate->" + str(t.get("model") or t.get("environmentId") and "other-machine")] += 1
+                if re.search(WAIT_TOOLS, n):
+                    pending[b["id"]] = n.split("__")[-1]
+    return s
+
+
+def kind(s, d):
+    p = s["prompts"][0][1].strip() if s["prompts"] else ""
+    if "t3code-claude-title" in d:
+        return "t3-helper"
+    if p.startswith("You judge one item"):
+        return "eval-judge"
+    if p.startswith("You generate concise git branch"):
+        return "t3-helper"
+    if p.startswith(INJECTED) or p.lower().startswith("use the implement skill for issue") \
+            or "moved today" in p[:200] and p.startswith("fair-iam"):
+        return "dispatched"
+    return "human" if p else "empty"
+
+
+S = []
+for path in glob.glob(f"{HOME}/.claude/projects/*/*.jsonl"):
+    s = parse(path)
+    if not s["ts"] or min(s["ts"]) < since:
+        continue
+    s["kind"] = kind(s, os.path.basename(os.path.dirname(path)))
+    S.append(s)
+
+print(f"window: {min(min(s['ts']) for s in S)[:10]} .. {max(max(s['ts']) for s in S)[:10]}")
+print("sessions by kind:", dict(C(s["kind"] for s in S)))
+H = [s for s in S if s["kind"] == "human"]
+D = [s for s in S if s["kind"] == "dispatched"]
+ent = lambda s: max(s["entry"], key=s["entry"].get) if s["entry"] else "?"
+print("human sessions by entrypoint:", dict(C(ent(s) for s in H)))
+typed = [t for s in H for _, t in s["prompts"] if not t.strip().startswith(INJECTED)]
+L = sorted(len(t) for t in typed)
+print(f"typed prompts {len(typed)}  length p25/median/p75 {L[len(L)//4]}/{L[len(L)//2]}/{L[3*len(L)//4]}")
+tc = sum(sum(s["tools"].values()) for s in H)
+print(f"tool calls per typed prompt {tc/max(1,len(typed)):.1f}  tool error rate {sum(s['errors'] for s in H)/max(1,tc):.1%}")
+for name, g in (("human", H), ("dispatched", D)):
+    agg = lambda k: sum((s[k] for s in g), C())
+    print(f"\n== {name}: {len(g)} sessions, compactions {sum(s['compacts'] for s in g)}, "
+          f"output tokens ~{sum(s['out'] for s in g)/1e6:.1f}M")
+    print("modes:", dict(agg("modes")))
+    print("models:", agg("models").most_common(4))
+    print("skills/commands:", agg("skills").most_common(20))
+    print("bash first words:", [x for x in agg("bash").most_common(25) ])
+    print("polling (sleep/until):", agg("bash")["sleep"] + agg("bash")["until"])
+hours = C()
+for t, _ in ((ts, p) for s in H for ts, p in s["prompts"] if not p.strip().startswith(INJECTED)):
+    hours[datetime.datetime.fromisoformat(t.replace("Z", "+00:00")).astimezone(TZ).hour] += 1
+print("\ntyped prompts by local hour:", [hours[h] for h in range(24)])
+print("\n== T3 wait tools: calls / failed-or-timed-out, by day")
+W = collections.defaultdict(C)
+for s in S:
+    for n, ts, bad in s["waits"]:
+        W[n][(ts[:10], bad)] += 1
+for n, c in W.items():
+    days = sorted({d for d, _ in c})
+    print(n, " ".join(f"{d[5:]}:{c[(d, False)] + c[(d, True)]}/{c[(d, True)]}" for d in days[-10:]))
+db = f"{HOME}/.t3/userdata/statev2.sqlite"
+if os.path.exists(db):
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    print("\n== T3 threads per week (claude, codex, other)")
+    for row in con.execute("select strftime('%Y-W%W',created_at) w, sum(default_provider='claudeAgent'), "
+                           "sum(default_provider='codex'), sum(default_provider not in ('claudeAgent','codex')) "
+                           "from orchestration_v2_projection_threads where created_at >= ? group by w order by w", (since,)):
+        print(*row)

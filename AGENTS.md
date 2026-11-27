@@ -13,6 +13,9 @@ https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
 - `scripts/lint-skills`: checks every skill (front matter, `openai.yaml`,
   links, scripts, README). CI runs it and shellcheck on `install.sh` and
   `update.sh` on every PR (`.github/workflows/lint.yml`).
+- `scripts/claude-usage`: read-only report on Claude Code usage from local
+  transcripts and T3 Code's thread DB. Reports go in `docs/usage/`, one file
+  per run. `TODO.md` holds loose ends that aren't skills yet.
 - `global/AGENTS.md`: my global agent instructions. `install.sh` links it to
   `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, so both agents read one
   file. Edit it here, never through those paths' old copies.
