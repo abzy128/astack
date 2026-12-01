@@ -15,4 +15,8 @@ jobs:
       - name: Lint skills
         run: python3 scripts/lint-skills
       - name: Shellcheck
-        run: shellcheck install.sh update.sh
+        run: shellcheck install.sh update.sh shell/env.sh scripts/test-agent-shell
+      - name: Agent shell
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh
+          scripts/test-agent-shell

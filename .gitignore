@@ -1,2 +1,7 @@
 __pycache__/
 .DS_Store
+
+# An interactive zsh started by Codex writes history and caches to ZDOTDIR.
+/shell/codex/*
+!/shell/codex/.zshenv
+!/shell/codex/.zprofile

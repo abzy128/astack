@@ -11,14 +11,19 @@ https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
   `mr-wait` (GitLab), `deploy-wait` (after merge, both forges). Python 3
   stdlib only.
 - `scripts/lint-skills`: checks every skill (front matter, `openai.yaml`,
-  links, scripts, README). CI runs it and shellcheck on `install.sh` and
-  `update.sh` on every PR (`.github/workflows/lint.yml`).
+  links, scripts, README). CI runs it, `scripts/test-agent-shell`, and
+  shellcheck on every PR (`.github/workflows/lint.yml`).
 - `scripts/claude-usage`: read-only report on Claude Code usage from local
   transcripts and T3 Code's thread DB. Reports go in `docs/usage/`, one file
   per run. `TODO.md` holds loose ends that aren't skills yet.
 - `global/AGENTS.md`: my global agent instructions. `install.sh` links it to
   `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, so both agents read one
   file. Edit it here, never through those paths' old copies.
+- `shell/`: the shell agents run commands in, separate from my own zsh (which
+  nix-abzy owns). `env.sh` is shared; `codex/` is Codex's `ZDOTDIR`.
+  `install.sh` links it to `~/.config/agent-shell`, so edits are live for
+  every running agent. No secrets in it. Setup is in `README.md`.
+- `scripts/test-agent-shell`: checks `shell/` in bash and zsh.
 - `install.sh`: links every skill here, and every skill in
   `~/dev/bts/fair/fair-skills` when it's checked out, into `~/.agents/skills`
   and `~/.claude/skills`. It also links `global/AGENTS.md` and removes skill
@@ -74,6 +79,10 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
 ## Testing
 
 - Run `scripts/lint-skills` before every PR. Exit 1 lists each problem.
+- `shell/`: run `scripts/test-agent-shell` on the Mac too, since CI has no
+  Nix files. Then try it in real sessions before merging: `claude --settings`
+  and `codex exec -c`, pointed at the worktree. Give Codex several commands,
+  because it may run them without a login shell.
 - Scripts: `python3 -m py_compile <script>`, then run them against real PRs,
   MRs, and merged commits. Only use read-only modes. Never merge, comment, or
   push to another repo while testing.

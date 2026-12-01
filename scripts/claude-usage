@@ -7,7 +7,8 @@ Reads ~/.claude/projects/*/*.jsonl (kept ~30 days) and
 ~/.t3/userdata/statev2.sqlite (kept longer). Read-only. Stdlib only.
 Sessions are split into: human (you typed the first prompt), dispatched
 (another agent did), eval-judge, and t3 helpers (titles, branch names), so
-automation doesn't drown the numbers. See docs/usage/ for past reports.
+automation doesn't drown the numbers. Shell errors are counted over every
+transcript, subagents included. See docs/usage/ for past reports.
 """
 import collections, datetime, glob, json, os, re, sqlite3, statistics as st, sys
 
@@ -139,6 +140,47 @@ for s in S:
 for n, c in W.items():
     days = sorted({d for d, _ in c})
     print(n, " ".join(f"{d[5:]}:{c[(d, False)] + c[(d, True)]}/{c[(d, True)]}" for d in days[-10:]))
+# zsh errors come from Claude Code's eval. Bash prefixes its own with its path.
+SHELL_ERRORS = (
+    ("glob", r"^\(eval\):\d+: no matches found: "),
+    ("unsplit-var", r"^\(eval\):\d+: (?:command not found|no such file or directory): \S+ \S"),
+    ("====", r"^\(eval\):\d+: =+ not found"),
+    ("other-zsh", r"^\(eval\):\d+: "),
+    ("bash", r"^\S*bash: (?:eval: )?line \d+: "),
+)
+
+
+def shell_errors():
+    weeks, seen = collections.defaultdict(C), set()
+    for path in glob.glob(f"{HOME}/.claude/projects/**/*.jsonl", recursive=True):
+        calls = {}
+        for line in open(path, errors="replace"):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            content = (o.get("message") or {}).get("content")
+            for b in content if isinstance(content, list) else []:
+                if b.get("type") == "tool_use" and b.get("name") == "Bash" and b["id"] not in seen:
+                    seen.add(b["id"])  # resumed sessions repeat old calls
+                    ts = o.get("timestamp", "")
+                    if ts and ts >= since:
+                        calls[b["id"]] = datetime.date.fromisoformat(ts[:10]).strftime("%G-W%V")
+                        weeks[calls[b["id"]]]["calls"] += 1
+                elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                    week, text = calls.pop(b["tool_use_id"]), b.get("content") or ""
+                    if isinstance(text, list):
+                        text = "\n".join(x.get("text", "") for x in text)
+                    kind = next((k for k, p in SHELL_ERRORS if re.search(p, text, re.M)), None)
+                    if kind:
+                        weeks[week][kind] += 1
+    return weeks
+
+
+print("\n== Claude Code shell errors per week (one kind per call)")
+for week, c in sorted(shell_errors().items()):
+    print(week, f"calls {c['calls']}", " ".join(f"{k} {c[k]}" for k, _ in SHELL_ERRORS),
+          f"| glob rate {c['glob'] / c['calls']:.1%}")
 db = f"{HOME}/.t3/userdata/statev2.sqlite"
 if os.path.exists(db):
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)

@@ -5,6 +5,8 @@
 #   out, into ~/.agents/skills (Codex and other agents) and ~/.claude/skills
 #   (Claude Code).
 # - global/AGENTS.md to ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md.
+# - shell/ to ~/.config/agent-shell. Agents use it only once their own config
+#   points there; see README.
 # - Removes skill links whose target is gone, such as after a rename.
 #
 # Never replaces a real file or directory, only links. A real instruction file
@@ -14,7 +16,7 @@ repo="$(cd "$(dirname "$0")" && pwd)"
 fair="${FAIR_SKILLS:-$HOME/dev/bts/fair/fair-skills}"
 agents="$HOME/.agents/skills"
 claude="$HOME/.claude/skills"
-mkdir -p "$agents" "$claude"
+mkdir -p "$agents" "$claude" "$HOME/.config"
 
 # link <link> <target>
 link() {
@@ -44,6 +46,8 @@ if [ -d "$fair/skills" ]; then
 else
   echo "skip fair-skills: no checkout at $fair" >&2
 fi
+
+link "$HOME/.config/agent-shell" "$repo/shell"
 
 for l in "$agents"/* "$claude"/*; do
   if [ -L "$l" ] && [ ! -e "$l" ]; then
