@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Check shell/: what agents get in bash (Claude Code) and zsh (Codex).
+#
+# Usage: scripts/test-agent-shell [shell dir]
+#
+# Uses a temporary HOME with fake kubeconfigs, so it never reads real ones.
+# Nix and Home Manager files are used when the machine has them. Needs zsh.
+set -u
+dir="$(cd "${1:-$(dirname "$0")/../shell}" && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+home="$tmp/my home"
+mkdir -p "$home/.kube/configs" "$tmp/empty" "$tmp/work"
+touch "$home/.kube/config" "$home/.kube/configs/"{b.yaml,a.yml,c.yaml,notes.txt}
+echo needle >"$tmp/work/a.ts"
+cd "$tmp/work" || exit 1
+kube="$home/.kube/config:$home/.kube/configs/a.yml:$home/.kube/configs/b.yaml:$home/.kube/configs/c.yaml"
+bash="$(command -v bash)"
+zsh="$(command -v zsh)" || { echo "zsh not found" >&2; exit 1; }
+user="$(id -un)"
+failed=0
+
+check() { # check <name> <want> <got>
+  if [ "$2" = "$3" ]; then
+    echo "ok    $1"
+  else
+    printf 'FAIL  %s\n  want: %s\n  got:  %s\n' "$1" "$2" "$3"
+    failed=1
+  fi
+}
+
+in_bash() { # in_bash <home> <command>: source env.sh first, like Claude Code
+  # With a socket as stdin and no SHLVL, bash takes itself for a remote shell
+  # and reads /etc/bashrc, which resets PATH before env.sh runs. Agents' own
+  # tools give this script a socket, so always use /dev/null.
+  # shellcheck disable=SC2016
+  env -i HOME="$1" USER="$user" PATH="$PATH" TERM_PROGRAM=Apple_Terminal \
+    "$bash" -c '. "$1"; eval "$2"' _ "$dir/env.sh" "$2" 2>&1 </dev/null
+}
+
+in_zsh() { # in_zsh <home> <-c|-lc> <command>: ZDOTDIR only, like Codex
+  env -i HOME="$1" USER="$user" PATH="$PATH" ZDOTDIR="$dir/codex" "$zsh" "$2" "$3" 2>&1
+}
+
+# These run in the shell under test, so they must not expand here.
+# shellcheck disable=SC2016
+{
+  split='F="a b"; for x in $F; do printf "[%s]" "$x"; done'
+  show_kube='printf %s "${KUBECONFIG-unset}"'
+  pagers='echo "$PAGER $GIT_PAGER"'
+  show_path='printf %s "$PATH"'
+  term='printf %s "$TERM_PROGRAM"'
+}
+glob='grep -rn needle --include=*.ts . | head -1'
+
+check "bash: env.sh prints nothing" "" "$(in_bash "$home" :)"
+check "bash: PATH unchanged" "$PATH" "$(in_bash "$home" "$show_path")"
+check "bash: TERM_PROGRAM restored" "Apple_Terminal" "$(in_bash "$home" "$term")"
+check "bash: kubeconfigs" "$kube" "$(in_bash "$home" "$show_kube")"
+check "bash: no kubeconfigs" "unset" "$(in_bash "$tmp/empty" "$show_kube")"
+check "bash: pagers" "cat cat" "$(in_bash "$home" "$pagers")"
+check "bash: unquoted glob" "./a.ts:1:needle" "$(in_bash "$home" "$glob")"
+
+for mode in -c -lc; do
+  check "zsh $mode: startup prints nothing" "" "$(in_zsh "$home" "$mode" :)"
+  check "zsh $mode: kubeconfigs" "$kube" "$(in_zsh "$home" "$mode" "$show_kube")"
+  check "zsh $mode: no kubeconfigs" "unset" "$(in_zsh "$tmp/empty" "$mode" "$show_kube")"
+  check "zsh $mode: pagers" "cat cat" "$(in_zsh "$home" "$mode" "$pagers")"
+  check "zsh $mode: unquoted glob" "./a.ts:1:needle" "$(in_zsh "$home" "$mode" "$glob")"
+  check "zsh $mode: word splitting" "[a][b]" "$(in_zsh "$home" "$mode" "$split")"
+  check "zsh $mode: echo ====" "====" "$(in_zsh "$home" "$mode" "echo ====")"
+done
+
+exit "$failed"

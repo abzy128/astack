@@ -1,0 +1,1 @@
+. "${ZDOTDIR:h}/env.sh"

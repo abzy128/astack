@@ -130,6 +130,42 @@ This links each skill into `~/.agents/skills/` (Codex) and `~/.claude/skills/`
 `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, and removes links to skills
 that no longer exist. Edit skills here and the links pick up the changes.
 
+### Agent shell
+
+Agents write bash, but both used my zsh. Unquoted globs like
+`--include=*.ts` failed there, often behind a pipe that still exited 0, so a
+broken search could look like an empty one. Agents now get their own shell
+setup in [`shell/`](shell/env.sh), and my zsh stays as it is.
+
+`install.sh` links it to `~/.config/agent-shell`. Run that first, then set
+this up once per machine. Agents read these settings when a session starts.
+Use absolute paths; `~` may not expand.
+
+Claude Code runs bash 5. In `~/.claude/settings.json`:
+
+```json
+"env": {
+  "CLAUDE_CODE_SHELL": "/run/current-system/sw/bin/bash",
+  "CLAUDE_ENV_FILE": "/Users/abzy/.config/agent-shell/env.sh"
+}
+```
+
+Codex stays on zsh, with options that make it act like bash. In
+`~/.codex/config.toml`:
+
+```toml
+[shell_environment_policy.set]
+ZDOTDIR = "/Users/abzy/.config/agent-shell/codex"
+```
+
+To undo it, remove those three settings and start new sessions. Only the Mac
+needs this; T3 Code on my Linux hosts already uses bash.
+
+Don't put secrets in `env.sh`: every agent command would get them. Pass a
+secret only to the command that needs it. `scripts/test-agent-shell` checks
+the setup, and `scripts/claude-usage` counts shell errors per week in Claude
+Code.
+
 To update everything, including third-party skills from `npx skills`:
 
 ```bash
