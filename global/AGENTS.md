@@ -12,7 +12,7 @@ ERG internal hosts (e.g. `gitlab.erg.kz`) need the ERG VPN. If they don't resolv
 
 # Credentials
 
-When a task needs a credential, get it with `pass-agent`, this machine's Proton Pass agent (read-only vaults `Agents-Personal` and `Agents-ERG`; setup in nix-abzy `docs/agent-secrets.md`). Set `PROTON_PASS_AGENT_REASON` to what the secret is for; every read is audited with it. Prefer `pass-agent run` and `pass-agent inject` with `pass://<vault>/<item>/<field>` references over `item view`, so values stay out of the transcript. Never print a secret or write one to a tracked file, and never run plain `pass-cli`. If `pass-agent` is missing or the item isn't there, ask me instead of looking elsewhere.
+When a task needs a credential, get it with `pass-agent`, this machine's Proton Pass access (vaults `Agents-Personal` and `Agents-ERG`; setup and recipes in nix-abzy `docs/agent-secrets.md`). Prefer `pass-agent run` and `pass-agent inject` with `pass://<vault>/<item>/<field>` references over `item view`, so values stay out of the transcript. When I ask you to store a secret, pipe the item as JSON into `pass-agent item create <type> --from-template -`, as the doc shows. Never put a secret in a command argument, print it, or write it to a tracked file, and never run plain `pass-cli`. If `pass-agent` is missing or the item isn't there, ask me instead of looking elsewhere.
 
 # GitHub and GitLab writes
 
