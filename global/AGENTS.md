@@ -10,6 +10,10 @@
 
 ERG internal hosts (e.g. `gitlab.erg.kz`) need the ERG VPN. If they don't resolve (`no such host`), bring it up with `ocvpn up egvpn`.
 
+# Credentials
+
+When a task needs a credential, get it with `pass-agent`, this machine's Proton Pass agent (read-only vaults `Agents-Personal` and `Agents-ERG`; setup in nix-abzy `docs/agent-secrets.md`). Set `PROTON_PASS_AGENT_REASON` to what the secret is for; every read is audited with it. Prefer `pass-agent run` and `pass-agent inject` with `pass://<vault>/<item>/<field>` references over `item view`, so values stay out of the transcript. Never print a secret or write one to a tracked file, and never run plain `pass-cli`. If `pass-agent` is missing or the item isn't there, ask me instead of looking elsewhere.
+
 # GitHub and GitLab writes
 
 Agents may comment, reply, and file PRs/MRs on my behalf, including on repos that aren't mine (`abzy128/*`, including forks) or my orgs', as long as they're attributed: comments follow the `leaving-pr-comments` skill (`🤖 <model> in <harness>, on behalf of <me>`), and PR/MR descriptions end with `Created with <model> in <harness>.` On repos that aren't mine, don't close, approve, label, assign, or edit other people's PRs, issues, or comments unless I ask for that specific action. If unsure whether an org is mine, ask.
