@@ -22,10 +22,9 @@ Actual comment starts here.
 For example `🤖 **Claude Opus 5.5 in Claude Code, on behalf of @abzy128**`.
 
 - Use the verified public name of the model that wrote the comment and the
-  harness it runs in (Claude Code, Codex, ...). T3 Code is the app, not the
-  harness: inside it, name the harness under it, Claude Code for Claude
-  models and Codex for GPT models. If the harness does not expose a model
-  name, name only the harness. Do not guess.
+  harness it runs in (Claude Code, Codex, Antigravity, ...). T3 Code is the
+  app, not the harness: inside it, name the harness under it. If the harness
+  does not expose a model name, name only the harness. Do not guess.
 - Use the user's login on that forge: `abzy128` on GitHub, `abzy` on
   `gitlab.erg.kz`. Check with `gh api user` or `glab api user` if unsure.
 
@@ -57,17 +56,29 @@ attachments, for secrets and private details.
 
 ## Posting
 
-- **GitHub:** `gh pr comment <n> --body-file <file>` for a top-level comment.
-  Reply in a review thread through
-  `gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies -F body=@<file>`.
+- **GitHub:**
+  - Top-level comment: `gh pr comment <n> --body-file <file>`.
+  - New inline comment on a diff line:
+    `gh api repos/<owner>/<repo>/pulls/<n>/comments -f commit_id=<head-sha> -f path=<path> -F line=<new-line> -f side=RIGHT -F body=@<file>`
+    (use `side=LEFT` for a deleted line).
+  - Reply in a review thread:
+    `gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies -F body=@<file>`.
 - **GitLab:** use the API (`:id` resolves to the current checkout's project;
-  outside a checkout use the URL-encoded path and `--hostname`). Top-level
-  comment:
-  `glab api --method POST projects/:id/merge_requests/<n>/notes -F body=@<file>`.
-  Reply in a thread:
-  `glab api --method POST projects/:id/merge_requests/<n>/discussions/<discussion_id>/notes -F body=@<file>`.
-  Resolve it:
-  `glab api --method PUT "projects/:id/merge_requests/<n>/discussions/<discussion_id>?resolved=true"`.
+  outside a checkout use the URL-encoded path and `--hostname`).
+  - Top-level comment:
+    `glab api --method POST projects/:id/merge_requests/<n>/notes -F body=@<file>`.
+  - New inline comment on a diff line: read `diff_refs` (`base_sha`,
+    `start_sha`, `head_sha`) from `glab api projects/:id/merge_requests/<n>`,
+    then:
+    `glab api --method POST projects/:id/merge_requests/<n>/discussions -F body=@<file> -f position[position_type]=text -f position[base_sha]=<base> -f position[start_sha]=<start> -f position[head_sha]=<head> -f position[new_path]=<path> -F position[new_line]=<line>`
+    (use `old_path` and `old_line` for a deleted line).
+  - Reply in a thread:
+    `glab api --method POST projects/:id/merge_requests/<n>/discussions/<discussion_id>/notes -F body=@<file>`.
+  - Resolve a thread:
+    `glab api --method PUT "projects/:id/merge_requests/<n>/discussions/<discussion_id>?resolved=true"`.
+
+If a line is outside the diff hunk, post a top-level comment naming
+`<path>:<line>` instead.
 
 Preview the final Markdown before posting so quoting and blank lines render as
 shown. After posting, verify that the forge returned the comment URL or note

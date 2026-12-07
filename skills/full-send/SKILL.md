@@ -78,8 +78,9 @@ one appears.
 
 Stay active from step 1 to step 8. If you end your turn while checks, bots,
 or a deploy are pending, the work stops, because nobody will prompt you again.
-Wait with the watchers from `babysit-pr`, so something wakes you. In T3 Code,
-if you stop before the merge, call `unwatch_pull_request` first.
+Wait with the watchers from `babysit-pr` so something wakes you; never poll
+with shell `sleep` or `until` loops. In T3 Code, if you stop before the merge,
+call `unwatch_pull_request` first.
 
 ## Proof
 

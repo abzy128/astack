@@ -19,11 +19,13 @@ repos don't need one. Read the layout, labels, and forge commands in
    with `t3_thread_organize`. Never start the title with `#<n>`: `dispatch`
    and `triage` count those threads as items in flight.
 2. Find the previous meta thread: `t3_thread_list` with `titleContains:
-   "meta:"`. If its last turn was not a `handoff`, say so and stop. Otherwise
-   unpin it and settle it.
-3. Orient from sources, not from the old thread: the latest note in
-   `Handoffs`, the last comment on the triage log, open item MRs, and
-   unsettled `#<n>` threads. Report it in a few lines. This is not a triage.
+   "meta:"`. Unpin and settle it. If its last turn wasn't a `handoff`, note
+   its `link` so the user can flush any unsaved decisions if needed, but do
+   not block starting this thread.
+3. Orient from sources, not from the old thread: the last comment on the
+   triage log, open item MRs, unsettled `#<n>` threads, and the latest note
+   in `Handoffs` if one exists. Report it in a few lines. This is not a
+   triage.
 
 Outside T3 Code, skip the rename and pin, and say so.
 
@@ -60,6 +62,6 @@ summary.
 
 ## Reset
 
-The user resets the meta thread every couple of days. Long threads drift
-even with a 1M context. When they ask to reset, run `handoff` here. Then
-tell them to start a new thread and say "meta thread".
+Reset the meta thread when it starts drifting. If decisions, debt, or open
+questions haven't been written down yet, run `handoff` first; otherwise start
+a new thread directly and say "meta thread".

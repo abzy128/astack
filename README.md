@@ -43,18 +43,18 @@ labels only, so it works on GitLab Free.
 | `meta-thread` | "meta thread" | Makes this thread the pinned place to discuss and dispatch a repo's work. Checks every fact against the forge and T3 before stating it, never from session memory. Reset it with `handoff` every couple of days. |
 | `dispatch` | "dispatch 31 34" | Starts each issue in its own T3 Code thread and worktree, running `implement`. |
 | `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
-| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by Sol. In T3 Code it starts a Sol reviewer thread. |
+| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by a different model (Sol by default, Claude when Sol wrote it). In T3 Code it starts a reviewer thread. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
-| `handoff` | "handoff" | Moves everything a long session knows into issues, ADRs, and a note before closing it. |
+| `handoff` | "handoff" | Flushes unsaved decisions, debt, and open questions from a session into ADRs and issues. |
 
 The loop:
 
 ```
 idea ─▶ rfc ─▶ adr + spec ─▶ I label ready ─▶ triage ─▶ dispatch ─▶ implement ×N
-                                                ▲                   (nihil-obstat, sol-loop)
+                                                ▲                   (nihil-obstat)
                                                 │                        │
-                                                └── I merge ◀── review-pr (Codex/Sol)
-handoff before closing any long session
+                                                └── I merge ◀── review-pr (other model)
+handoff to flush unsaved decisions and debt
 ```
 
 Dependencies between skills:

@@ -34,6 +34,7 @@ link() {
 # link_skills <dir with one folder per skill>
 link_skills() {
   for dir in "$1"/*/; do
+    [ -d "$dir" ] || continue
     name="$(basename "$dir")"
     link "$agents/$name" "$1/$name"
     link "$claude/$name" "../../.agents/skills/$name"

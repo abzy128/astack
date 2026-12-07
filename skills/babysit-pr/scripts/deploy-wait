@@ -30,8 +30,9 @@ Exit codes
      deploy job, a failed rollout, an old image, the timeout, or an API error
      that is not transient (a wrong --repo, no access) or keeps failing
   2  bad arguments
-  3  nothing could be verified: no CI ran for the commit, or no kube context
-     reaches the deployed namespace. Report the deploy as unverified
+  3  nothing could be verified: no CI ran for the commit, a deploy job ran but
+     no Helm release could be read from its trace, or no kube context reaches
+     the deployed namespace. Report the deploy as unverified
 """
 
 from __future__ import annotations
@@ -82,12 +83,12 @@ def done(code: int, line: str | None = None) -> NoReturn:
     sys.exit(code)
 
 
-def run_json(cmd: list[str]) -> Any:
+def run_text(cmd: list[str]) -> str:
     delay = 2
     for attempt in range(5):
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode == 0:
-            return json.loads(proc.stdout) if proc.stdout.strip() else None
+            return proc.stdout
         # glab wraps long errors across lines; collapse them so matches and messages hold.
         stderr = re.sub(r"^ERROR\s+", "", " ".join(proc.stderr.split()))
         message = stderr[-300:] or f"{cmd[0]} exited {proc.returncode}"
@@ -98,6 +99,16 @@ def run_json(cmd: list[str]) -> Any:
         time.sleep(delay)
         delay *= 2
     raise AssertionError("unreachable")
+
+
+def run_json(cmd: list[str]) -> Any:
+    text = run_text(cmd)
+    if not text.strip():
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise ApiError(f"{' '.join(cmd[:4])}: not JSON", True)
 
 
 def remote_project(cwd: str | None = None) -> tuple[str, str] | None:
@@ -163,6 +174,18 @@ def find_context(namespace: str, name: str) -> str | None:
     return None
 
 
+def pod_selector(context: str, namespace: str, name: str) -> str:
+    spec = kubectl(["--context", context, "-n", namespace, "get", "deployment", name, "-o", "json"])
+    if spec.returncode == 0:
+        try:
+            labels = (json.loads(spec.stdout).get("spec", {}).get("selector") or {}).get("matchLabels") or {}
+            if labels:
+                return ",".join(f"{k}={v}" for k, v in sorted(labels.items()))
+        except ValueError:
+            pass
+    return f"app={name}"
+
+
 def verify_rollout(context: str, namespace: str, name: str, sha: str | None, deadline: Deadline) -> None:
     target = f"deploy/{name} in {namespace} ({context})"
     log(f"waiting for rollout of {target}")
@@ -174,7 +197,8 @@ def verify_rollout(context: str, namespace: str, name: str, sha: str | None, dea
     )
     if proc.returncode != 0:
         detail = (proc.stderr.strip() or proc.stdout.strip()).splitlines()[-1:] or ["no output"]
-        pods = kubectl(["--context", context, "-n", namespace, "get", "pods", "-l", f"app={name}", "--no-headers"]).stdout
+        selector = pod_selector(context, namespace, name)
+        pods = kubectl(["--context", context, "-n", namespace, "get", "pods", "-l", selector, "--no-headers"]).stdout
         say(f"rollout failed: {target}: {detail[0]}")
         for line in pods.strip().splitlines()[:10]:
             say(f"  pod {line}")
@@ -248,15 +272,21 @@ def gitlab(host: str, repo: str, sha: str, ref: str | None, kube: str, deadline:
         verify_rollout(*kube.split("/"), sha, deadline)
         done(0)
 
+    deploy_jobs = 0
     releases: list[tuple[str, str, str]] = []
+    unparsed: list[str] = []
     for p in latest.values():
         for job in get(f"{project}/pipelines/{p['id']}/jobs?per_page=100&scope[]=success"):
             if "deploy" not in f"{job['stage']} {job['name']}".lower():
                 continue
-            proc = subprocess.run(
-                ["glab", "api", "--hostname", host, f"{project}/jobs/{job['id']}/trace"], capture_output=True, text=True
-            )
-            trace = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", proc.stdout)
+            deploy_jobs += 1
+            try:
+                raw_trace = run_text(["glab", "api", "--hostname", host, f"{project}/jobs/{job['id']}/trace"])
+            except ApiError as error:
+                log(f"could not read trace for {job['web_url']}: {error}")
+                unparsed.append(job["web_url"])
+                continue
+            trace = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw_trace)
             names = re.findall(r'Release "([^"]+)" (?:has been upgraded|does not exist)', trace) or re.findall(
                 r"^NAME: (\S+)", trace, re.MULTILINE
             )
@@ -265,10 +295,15 @@ def gitlab(host: str, repo: str, sha: str, ref: str | None, kube: str, deadline:
                 releases.append((names[-1], namespaces[-1], job["web_url"]))
             else:
                 log(f"no Helm release found in {job['web_url']}")
+                unparsed.append(job["web_url"])
+    if not deploy_jobs:
+        done(0, f"CI passed for {sha[:8]}; no deploy job ran, so there is no rollout to check")
     if not releases:
-        done(0, f"CI passed for {sha[:8]}; no Helm deploy job ran, so there is no rollout to check")
+        done(3, f"CI passed for {sha[:8]}, but rollout not verified: no Helm release found in {', '.join(unparsed)}")
 
-    unverified = False
+    unverified = bool(unparsed)
+    for job_url in unparsed:
+        say(f"rollout not verified: could not read Helm release from deploy job {job_url}")
     for name, namespace, job_url in releases:
         context = find_context(namespace, name)
         if not context:
@@ -333,7 +368,7 @@ def github(repo: str, sha: str, kube: str, deadline: Deadline) -> NoReturn:
     if failed:
         done(1, f"failed: {', '.join(failed)}")
     if kube not in ("auto", "none"):
-        verify_rollout(*kube.split("/"), None, deadline)
+        verify_rollout(*kube.split("/"), sha, deadline)
     done(0, f"CI and deploys passed for {sha[:8]}")
 
 
