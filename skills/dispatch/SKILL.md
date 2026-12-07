@@ -59,12 +59,13 @@ then call `t3_thread_launch` once per item:
 - After an error or a lost reply, retry with the same `clientRequestId`.
   Never launch an item twice.
 
-If the tests need fixed ports, a shared database, or another single resource,
-say so. Parallel threads will collide on it.
+If the tests or proof need fixed ports, a shared database, a browser tab
+(`preview_*`), a simulator or emulator (`device_open`), or another single
+resource, say so. Parallel threads will collide on it.
 
 ## Report
 
 One line per item: issue, branch, and the thread's `link` from the launch
 result, verbatim. Then each refused issue with its reason. Tell the user to
-run `review-pr` on each MR as it opens, which starts a Sol reviewer thread,
-and `triage` when the batch is done.
+run `review-pr` on each MR as it opens, which starts an independent reviewer
+thread, and `triage` when the batch is done.

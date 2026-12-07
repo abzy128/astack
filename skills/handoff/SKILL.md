@@ -1,13 +1,13 @@
 ---
 name: handoff
-description: Use when the user says "handoff", or is about to end, clear, or restart a long session and wants nothing lost.
+description: Use when the user says "handoff", or wants to flush unsaved decisions, debt, and open questions from a session into ADRs and issues before ending or resetting it.
 ---
 
 # Handoff
 
-Move everything this session knows that the repo and the forge don't into
-them, so the session can be closed. The next session starts from issues and
-files, not from this chat. Do not write code in a handoff.
+Flush what this session knows that the repo and the forge don't into ADRs and
+issues, so other threads and dispatched agents can see it. Do not write code
+in a handoff.
 
 Read the layout, labels, and issue format in [spec](../spec/SKILL.md).
 
@@ -24,23 +24,26 @@ of guessing.
    comment on an existing issue. This is what gets lost most often. Be
    thorough.
 3. **Open questions** raised and never answered. Comment each on the issue it
-   blocks, or put it in the note if it blocks none.
+   blocks.
 4. **Remaining scope** that was discussed but has no issue. Write issues with
    `spec`. Half-formed scope becomes an `idea` issue, or an RFC with `rfc`.
-5. **In-flight work:** branches, open MRs, worktrees, uncommitted changes.
-   List each with its state. Do not commit or stash that work.
-6. **Rejected approaches** someone might try again. Add each to the
+5. **Rejected approaches** someone might try again. Add each to the
    Alternatives of the relevant ADR or RFC, with the reason it lost.
 
-## The note
+If everything is already persisted, say so and stop.
 
-Write `<handoffs>/<YYYY-MM-DD>-<topic>.md`. Make it a one-page index, not a
-story: the phase this session covered, links to the ADRs, RFCs, and issues it
-created, in-flight work, and open questions with no other home. The next
-session reads it first.
+## Optional note
+
+Write `<handoffs>/<YYYY-MM-DD>-<topic>.md` only when the user asks for a
+handoff note, or when there is in-flight work or an open question with no
+issue or ADR to hold it. Keep it a one-page index: links to what was created,
+in-flight branches/MRs/worktrees (without committing or stashing them), and
+homeless open questions.
 
 ## Ship
 
-File one MR with `file-pr` holding the note and ADRs. If `Handoffs` points
-outside the repo, commit the note there by that repo's rules instead. Then
-tell the user what to run next, usually `triage`.
+If you wrote ADRs or a note inside the repo, file one MR with `file-pr`. If
+`Handoffs` points outside the repo, commit the note there by that repo's rules
+instead. If you only created or updated forge issues, no MR is needed.
+
+Report what you persisted (with links) and what to run next, usually `triage`.

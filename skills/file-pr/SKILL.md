@@ -61,8 +61,8 @@ Created with <model> in <harness>.
 For example `Created with Claude Opus 5.5 in Claude Code.` or `Created with
 GPT-6.1 Sol in Codex.` Include subagent models that wrote part of the change.
 Use the model name the harness reports. In T3 Code, the harness is the one
-under it: Claude Code or Codex. If the model is unknown, name the harness
-without guessing a model. This line is the only attribution. Do not add
+under it (Claude Code, Codex, Antigravity, ...). If the model is unknown,
+name the harness without guessing a model. This line is the only attribution. Do not add
 the harness's own trailer, such as "🤖 Generated with Claude Code", or any other
 generated-by line.
 

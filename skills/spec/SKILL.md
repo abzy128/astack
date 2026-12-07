@@ -98,17 +98,19 @@ Write `none` under a heading that doesn't apply. Never delete a heading.
 ## Forge commands
 
 `<n>` is the GitLab issue iid or the GitHub issue number. Write bodies to a
-file first, then pass the file.
+file first, then pass the file. With `glab api`, use `-f` for plain strings
+and `-F` only for `@<file>`, so values starting with `@` are never read as
+files.
 
 | Do | GitLab | GitHub |
 |---|---|---|
 | List open | `glab api --paginate "projects/:id/issues?state=opened&per_page=100"` | `gh issue list --state open --limit 500 --json number,title,labels,body` |
 | Read | `glab api projects/:id/issues/<n>`, comments at `.../issues/<n>/notes` | `gh issue view <n> --json title,body,labels,state,comments` |
-| Create | `glab api --method POST projects/:id/issues -F title=<t> -F description=@<file> -F labels=draft,parity` | `gh issue create --title <t> --body-file <file> --label draft --label parity` |
+| Create | `glab api --method POST projects/:id/issues -f title=<t> -F description=@<file> -f labels=draft,parity` | `gh issue create --title <t> --body-file <file> --label draft --label parity` |
 | Edit body | `glab api --method PUT projects/:id/issues/<n> -F description=@<file>` | `gh issue edit <n> --body-file <file>` |
-| Swap labels | `glab api --method PUT projects/:id/issues/<n> -F add_labels=ready -F remove_labels=draft` | `gh issue edit <n> --add-label ready --remove-label draft` |
+| Swap labels | `glab api --method PUT projects/:id/issues/<n> -f add_labels=ready -f remove_labels=draft` | `gh issue edit <n> --add-label ready --remove-label draft` |
 | Comment | `glab api --method POST projects/:id/issues/<n>/notes -F body=@<file>` | `gh issue comment <n> --body-file <file>` |
-| Close | `glab api --method PUT projects/:id/issues/<n> -F state_event=close` | `gh issue close <n>`; add `--reason "not planned"` for dropped |
+| Close | `glab api --method PUT projects/:id/issues/<n> -f state_event=close` | `gh issue close <n>`; add `--reason "not planned"` for dropped |
 | Open MRs/PRs | `glab api --paginate "projects/:id/merge_requests?state=opened&per_page=100"` | `gh pr list --state open --limit 200 --json number,headRefName,body,isDraft,statusCheckRollup` |
 
 Agent comments on issues follow `leaving-pr-comments`.

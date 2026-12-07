@@ -30,7 +30,7 @@ List the existing labels first. On GitLab that list includes group labels,
 which count as existing:
 
 - GitLab: `glab api --paginate "projects/:id/labels?per_page=100"`, then
-  `glab api --method POST projects/:id/labels -F name=<name> -F "color=<color>" -F description=<text>`
+  `glab api --method POST projects/:id/labels -f name=<name> -f "color=<color>" -f description=<text>`
   for each missing one.
 - GitHub: `gh label list --limit 200 --json name`, then
   `gh label create <name> --color <color without #> --description <text>`.
