@@ -75,8 +75,9 @@ Agents manage this repo end to end, the same way as `abzy128/abzy-pc`:
   comes from the remote host.
 - Keep the skill names (`file-pr`, `babysit-pr`, ...) stable. Other skills and
   my global instructions refer to them.
-- No secrets, tokens, internal IPs, or personal emails. Internal hostnames
-  like `gitlab.erg.kz` are fine; the repo is private.
+- This repo is public. Never commit secrets, tokens, internal IPs, personal
+  emails, or sensitive internal logs. Internal hostnames and project names
+  like `gitlab.erg.kz` and ERG/FAIR are fine.
 
 ## Testing
 
