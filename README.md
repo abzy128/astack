@@ -5,6 +5,13 @@ Theo's [tstack](https://github.com/t3dotgg/tstack) for how I work: personal
 projects on GitHub, and ERG/FAIR work on GitLab (`gitlab.erg.kz`), where
 merging deploys to Kubernetes.
 
+> [!NOTE]
+> This repo is public to share ideas, not to be cloned and used as-is. It is
+> heavily tailored to my workflow, machines, and tools (GitLab on
+> `gitlab.erg.kz`, Kubernetes/Helm, Nix, Proton Pass, T3 Code). Browse it for
+> patterns worth borrowing, then build your own stack instead of running
+> someone else's config.
+
 ## Skills
 
 | Skill | Say | What it does |
@@ -118,6 +125,12 @@ workflow.
   shipping playbook.
 
 ## Install
+
+> [!WARNING]
+> Don't run `./install.sh` verbatim unless you've replaced `global/AGENTS.md`
+> and `shell/` with your own. It symlinks my personal global instructions
+> (VPN, credential wrapper, forge handles) into `~/.claude/CLAUDE.md` and
+> `~/.codex/AGENTS.md`.
 
 ```bash
 ./install.sh
