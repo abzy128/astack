@@ -21,3 +21,13 @@ Agents may comment, reply, and file PRs/MRs on my behalf, including on repos tha
 # Advisor (Claude Code)
 
 Use the advisor only before production, data, infra, or other hard-to-reverse actions, when stuck, or before delivering an important audit or report that `review-loop` won't cover. Skip it for routine work, code `review-loop` will cover, and when the main model is Fable. This overrides the advisor tool's default call schedule.
+
+## Handing tasks to Claude Duet
+Claude Duet can't receive messages from Claude Code. When you find something Abzal should do, or that Duet should pick up later, add a row to the Notion data source collection://43259374-1bd6-812a-86b0-000b04f6bfda ("Duet inbox"):
+- Title: short imperative task
+- Source: agent + machine + repo
+- Context: 1–3 sentences on why it matters and any deadline
+- Link: optional (MR, issue, doc)
+- Area: Personal | FAIR | SellX | AITU | Shopping
+- Status: New
+Never set Taken or Rejected; Duet does that. Don't put secrets, tokens or passwords in rows.
