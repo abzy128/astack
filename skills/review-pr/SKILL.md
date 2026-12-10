@@ -9,7 +9,7 @@ Review a PR you did not write, from a fresh context. You see the artifacts,
 not the author's reasoning. That independence is the point. Do not ask the
 author's session what it meant.
 
-This is not `sol-loop`. `sol-loop` is the author checking its own diff before
+This is not `review-loop`. `review-loop` is the author checking its own diff before
 filing. This is the reviewer gate after filing, against the spec.
 
 "PR" means a GitHub pull request or a GitLab merge request. Pick the forge
@@ -18,23 +18,24 @@ from the remote host, as in `file-pr`.
 ## Where it runs
 
 The reviewer should be a different model from the author. Check the PR
-description's `Created with` line to see which model wrote it: pick GPT Sol
-by default, or Claude when Sol wrote the PR.
+description's `Created with` line to see which model wrote it, then pick
+from the "Reviewer" section of the `review-loop` skill: the first model in
+its order that is not the author.
 
-In T3 Code, if you are not that reviewer model, don't review it yourself.
-Start the review in its own thread:
+In T3 Code, call `orchestrator_capabilities` first and skip models it does
+not offer. If you are not the reviewer model that leaves, don't review it
+yourself. Start the review in its own thread:
 
-1. Call `orchestrator_capabilities`. Pick the latest Sol on the Codex
-   provider (or latest Claude when Sol wrote the PR) unless the user named a
-   model. Do not hardcode an ID.
+1. Pick the latest version of that model unless the user named one. Do not
+   hardcode an ID.
 2. Call `t3_thread_launch` with `title: "review <PR>"`, `message: "Use the
    review-pr skill for <PR URL>."`, and that model in `modelSelection`. Leave
    out `workspaceStrategy` and `runtimeMode`.
 3. Give the user the thread's `link` and stop.
 
 Use a thread, not `delegate_task`, so the user can go back to it for the
-re-review. If the chosen model is not offered, say so and ask which model to
-use. Outside T3, review in this session, and say so if you are the author's
+re-review. If no model in the order is offered, or the one the user named
+is not, say so and ask which model to use. Outside T3, review in this session, and say so if you are the author's
 model.
 
 ## Rules
@@ -78,7 +79,7 @@ In this order. Once you have blockers, stop hunting for nits.
    missing from the list.
 7. **Bugs.** Broken callers, error paths, concurrency, data loss, security.
 
-Severities match `sol-loop`. blocker = the intended behavior is wrong, or a
+Severities match `review-loop`. blocker = the intended behavior is wrong, or a
 contract or ADR is broken. should = a real bug callers will hit. nit = the
 rest.
 

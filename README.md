@@ -18,7 +18,7 @@ merging deploys to Kubernetes.
 |---|---|---|
 | `full-send` | "full send" | Takes a change all the way to a merged PR or MR with a verified deploy, with nobody watching. |
 | `nihil-obstat` | "nihil obstat" | Same as `full-send`, but stops when the PR or MR is ready for me to merge. Latin for "nothing stands in the way". |
-| `sol-loop` | "sol loop" | Reviews a change with GPT Sol in a loop until both agents agree. |
+| `review-loop` | "review loop" | Reviews a change with another model (Gemini 4 Neon by default) in a loop until both agents agree. The model is named in one section of the skill. |
 | `file-pr` | "file a PR" / "open an MR" | Files a short PR or MR that leads with the problem. Ends with `Created with <model> in <harness>.` |
 | `babysit-pr` | "babysit" | Watches a PR or MR through CI and review, then the pipeline and k8s rollout after the merge. |
 | `modernize` | "modernize" | Rebases an old PR, MR, or branch and decides if it should still exist. Knows FAIR's legacy-repo drift. |
@@ -50,7 +50,7 @@ labels only, so it works on GitLab Free.
 | `meta-thread` | "meta thread" | Makes this thread the pinned place to discuss and dispatch a repo's work. Checks every fact against the forge and T3 before stating it, never from session memory. Reset it with `handoff` every couple of days. |
 | `dispatch` | "dispatch 31 34" | Starts each issue in its own T3 Code thread and worktree, running `implement`. |
 | `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
-| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by a different model (Sol by default, Claude when Sol wrote it). In T3 Code it starts a reviewer thread. |
+| `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by a different model (the one `review-loop` names). In T3 Code it starts a reviewer thread. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
 | `handoff` | "handoff" | Flushes unsaved decisions, debt, and open questions from a session into ADRs and issues. |
 
@@ -66,7 +66,7 @@ handoff to flush unsaved decisions and debt
 
 Dependencies between skills:
 
-- `full-send` uses `sol-loop`, `file-pr`, and `babysit-pr`.
+- `full-send` uses `review-loop`, `file-pr`, and `babysit-pr`.
 - `nihil-obstat` uses `full-send`.
 - `file-pr`, `babysit-pr`, and `modernize` use `leaving-pr-comments`.
 - `implement` uses `nihil-obstat` (or `full-send`) and `adr`.
@@ -101,7 +101,9 @@ Dependencies between skills:
   `Created with <model> in <harness>.` and no harness trailer. Comments carry
   `🤖 <model> in <harness>, on behalf of <user>`. With that attribution,
   agents may comment and file PRs on repos I don't own.
-- **`sol-loop`** works from plain Claude Code through `codex exec`.
+- **`sol-loop` is `review-loop`.** The reviewer model is a setting, not the
+  name: Gemini 4 Neon by default, then GPT Sol, then Claude. It works outside
+  T3 Code through `agy -p`, `codex exec`, or `claude -p`.
 - **`full-stop` is `nihil-obstat`.** "Full stop" read like an order to stop,
   and like ordinary emphasis. A Latin phrase never triggers by accident.
 - Dropped: `council` and `takeover`.
@@ -115,7 +117,7 @@ workflow.
 - **`reflect`** and **`mistake-proof`**, after pstack's `reflect` and
   `correct`. Here `reflect` files the PR itself, in the repo that owns the
   lesson.
-- **Review findings need a repro.** In `sol-loop` and `review-pr`, a blocker
+- **Review findings need a repro.** In `review-loop` and `review-pr`, a blocker
   or should comes with a command and the wrong output it prints or should
   print. The author runs a repro the reviewer could not. A finding nobody
   could reproduce is a nit, except security, auth, and data-loss
@@ -195,8 +197,8 @@ Per-harness machine setup notes live in `docs/`:
 - `kubectl` with contexts that can read the deploy namespaces, for rollout
   checks.
 - `python3` for the scripts.
-- `sol-loop` needs GPT Sol: `delegate_task` in T3 Code, native in Codex, or
-  the `codex` CLI from Claude Code.
+- `review-loop` needs a reviewer model that didn't write the change:
+  `delegate_task` in T3 Code, or the `agy`, `codex`, or `claude` CLI.
 - `dispatch` needs T3 Code. `review-pr` and `triage` use it when it's there.
 
 ## License

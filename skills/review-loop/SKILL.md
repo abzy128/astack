@@ -1,16 +1,30 @@
 ---
-name: sol-loop
-description: Use when the user says "sol loop".
+name: review-loop
+description: Use when the user says "review loop" or "sol loop".
 ---
 
-# sol-loop
+# review-loop
 
 This is a workflow for making your code changes more correct before (or
-sometimes after) filing a pull request. tl;dr - use OpenAI's GPT Sol to review
+sometimes after) filing a pull request. tl;dr - have a different model review
 your code in a loop.
 
-Make the most minimal possible changes to appease the Sol reviewers. Be careful
+Make the most minimal possible changes to appease the reviewer. Be careful
 of scope creep and don't be scared to push back.
+
+## Reviewer
+
+The one place that names the model. To swap reviewers, edit this section.
+`review-pr` reads it too.
+
+- Default: the latest Gemini 4 Neon, on the Antigravity provider.
+- Fallback, in order: GPT Sol (Codex provider), then Claude.
+- The reviewer must be a different model from the one that wrote the change.
+  Take the first in that order that is not the author and that a route in
+  step 2 can run.
+- The user named a model: use it, no fallback.
+- Used a fallback: say which model reviewed and why in the report. Never pick
+  a model outside this list on your own.
 
 ## Budget
 
@@ -21,7 +35,7 @@ of scope creep and don't be scared to push back.
   the user asks.
 - Stop early if a round returns only nits. Declined nits and comment,
   doc, or format-only fixes need no new round.
-- One reviewer only. Sol must not start subagents or reviewers.
+- One reviewer only. It must not start subagents or reviewers.
 - Keep a ledger: id, severity, proven or unproven, outcome, usage if returned.
   Never guess it.
 
@@ -43,14 +57,14 @@ Find the base after `git fetch origin`:
 The change is base to working tree in those paths, with untracked files.
 Use one diff command all rounds. State intent and out-of-scope in 1-2
 sentences. Before round 1, fix what you already know is wrong: outstanding
-PR or MR comments and known bugs. Sol should review the code you
+PR or MR comments and known bugs. The reviewer should see the code you
 mean to ship. Run covering checks. Do not send code this change breaks. Note
 missing or pre-failing checks in the brief.
 
-## 2. Start Sol
+## 2. Start the reviewer
 
-In T3, call `orchestrator_capabilities`. Pick the latest Sol unless the user
-named a version. Do not hardcode an ID. Record provider, model, and effort
+In T3, call `orchestrator_capabilities`. Pick the model from "Reviewer",
+latest version unless the user named one. Do not hardcode an ID. Record provider, model, and effort
 only if exposed. Use `delegate_task` every round (`role: "review"`,
 `mode: "async"`). Save `taskId`. New `clientRequestId` per round.
 `childThreadId` is storage, not the next target. Do not use
@@ -58,14 +72,30 @@ only if exposed. Use `delegate_task` every round (`role: "review"`,
 
 If T3 tools are not listed, try one direct capability call. Outside T3:
 
-- Codex: use a native Sol subagent and keep its ID.
-- Claude Code: run the Codex CLI read-only, one call per round:
-  `codex exec -m <sol model> -s read-only -C <repo> -o <file> "<brief>"`.
+- Your harness can run the reviewer model as a native subagent: use that and
+  keep its ID.
+- Otherwise run the reviewer's CLI read-only, one call per round, from the
+  repo root:
+  - Antigravity: `agy -p "<brief>" --model <model> --mode plan --sandbox
+    --settings '<json>' > <file>`. Plan mode keeps it read-only. Headless, any
+    tool call that is not allowed ends the run with no reply, and
+    `--settings` replaces the saved allow list. Pass
+    `{"permissions":{"allow":[...]}}` holding every `read_file(...)` entry
+    from `~/.gemini/antigravity-cli/settings.json` (the sandbox cannot run a
+    shell without them, see `docs/gemini.md`), plus `read_file(<repo>)`,
+    `read_file(<git common dir>)`, `command(git diff)`, `command(git status)`,
+    `command(git log)`, and `command(git show)`. Leave the saved `command`
+    entries out: they allow commit and push. Add this line to the brief: `You run headless: read files with your
+    file tools, and run only git diff, git status, git log, and git show.`
+  - Codex: `codex exec -m <model> -s read-only -C <repo> -o <file> "<brief>"`.
+  - Claude: `claude -p "<brief>" --model <model> --permission-mode plan > <file>`.
+
   Run it in the background and wait for it like any background command; its
   reply is in `<file>`. Later rounds are new calls with the full round 1
   brief plus the ledger, since each call starts fresh.
 
-If no route runs Sol, report the blocker. Do not substitute a model.
+A route that fails (provider signed out, CLI missing, model not offered)
+moves you to the next model in "Reviewer". If none runs, report the blocker.
 
 Do not edit scoped files while review runs. Wait for the notice. Do not
 poll or start a second reviewer. Timeout, error, or no reply is not
@@ -99,7 +129,7 @@ S1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion> (stable ids)
 Check each finding and severity yourself. Another path, rare case, or
 small cost is a nit, whatever label it came with.
 
-Run each repro before you answer the finding. Sol often runs read-only and
+Run each repro before you answer the finding. The reviewer often runs read-only and
 cannot run it, so the run is yours. A review that only reads the diff sounds
 right whether or not it is.
 
@@ -128,7 +158,8 @@ Start one only if budget remains and a blocker or should is open, behavior code
 changed, or approval does not cover the current behavior diff. Use a fresh
 `delegate_task` in T3, or follow up the saved native ID. Send the round 1 brief,
 the ledger (`fixed:` / `disagree:` / `declined:` + evidence), the same base
-diff, and the change since last round. Tell Sol: open ids and changed code only.
+diff, and the change since last round. Tell the reviewer: open ids and changed
+code only.
 Mark each old id `resolved` or `still open: <reason>`.
 
 ## 5. Stop and ship
@@ -142,10 +173,10 @@ Do not push during the loop. Push after agreement only if the user asked
 to push, ship, or update the PR. If you push to a PR or MR, add this line
 to its description, above the `Created with` line:
 
-`Reviewed with sol-loop: <N> rounds with <model>. Sol verdict: approved`.
+`Reviewed with review-loop: <N> rounds with <model>. Verdict: approved`.
 
 Add `on <effort>` only if verified.
 
-Report: rounds, model, what Sol changed, diff size before/after, fixed and
+Report: rounds, model, what the review changed, diff size before/after, fixed and
 declined findings with reasons, which findings a repro proved, any unproven
 security, auth, or data-loss finding, usage if exposed (else say not), pushed or not.

@@ -62,10 +62,10 @@ Do not edit the issue body. It stays the spec the MR is reviewed against.
 
 ## 5. Ship
 
-Follow `nihil-obstat`, except skip `sol-loop`: `review-pr` is the independent
-Sol gate after the MR opens, so running both reviews the same change twice.
+Follow `nihil-obstat`, except skip `review-loop`: `review-pr` is the independent
+review gate after the MR opens, so running both reviews the same change twice.
 Follow `full-send` instead only when the request said "full send"; there, no
-`review-pr` follows, so run `sol-loop` and include the issue, linked ADRs, and
+`review-pr` follows, so run `review-loop` and include the issue, linked ADRs, and
 Contract in its round 1 brief. Their proof, PR, and babysit rules apply
 unchanged.
 
