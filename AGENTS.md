@@ -13,6 +13,8 @@ https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
 - `scripts/lint-skills`: checks every skill (front matter, `openai.yaml`,
   links, scripts, README). CI runs it, `scripts/test-agent-shell`, and
   shellcheck on every PR (`.github/workflows/lint.yml`).
+- `docs/`: per-harness machine setup notes (for example `docs/gemini.md`),
+  plus usage reports in `docs/usage/`. Keep `README.md` short and link here.
 - `scripts/claude-usage`: read-only report on Claude Code usage from local
   transcripts and T3 Code's thread DB. Reports go in `docs/usage/`, one file
   per run. `TODO.md` holds loose ends that aren't skills yet.
