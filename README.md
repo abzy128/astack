@@ -172,6 +172,32 @@ To update everything, including third-party skills from `npx skills`:
 ./update.sh
 ```
 
+### Antigravity CLI (macOS + Nix)
+
+On macOS with Nix/nix-darwin, `agy`'s `sandbox-exec` profile blocks executing
+`/etc/profiles/per-user/$USER/bin/zsh` (and tools in `/nix/store`). In `auto`
+mode that makes every sandboxed command fail and fall back to a host
+permission prompt.
+
+Allow those paths read-only in `~/.gemini/antigravity-cli/settings.json` (or
+via `/permissions`), then restart `agy` (manual edits to `settings.json` don't
+hot-reload):
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "read_file(/nix)",
+      "read_file(/etc/profiles)",
+      "read_file(/run/current-system)"
+    ]
+  }
+}
+```
+
+Add `read_file(/opt/homebrew)` too if Homebrew tools hit the same sandbox
+error.
+
 ## Requirements
 
 - `gh` and `glab`, authenticated. ERG hosts need the ERG VPN (`ocvpn up egvpn`).
