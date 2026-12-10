@@ -62,7 +62,7 @@ one appears.
    smallest change that works. Fix the case that happened, not every case
    that could. If you are on the default branch, create a branch first.
 2. **Prove it.** Get proof for every change you made. See "Proof".
-3. **Get feedback.** Use the `sol-loop` skill to verify changes.
+3. **Get feedback.** Use the `review-loop` skill to verify changes.
 4. **File the PR** with the `file-pr` skill. Rebase onto the latest target
    branch first. Add one short line to the description that says how you
    proved the change.
@@ -133,7 +133,7 @@ the PR as merged. Merge through branch protection as configured. Never use
 
 A rebase gives the branch new commits and fails no check, so it is easy to
 merge code that nobody proved or reviewed. Try this check to tell whether
-your proof and the `sol-loop` verdict still describe the code. It is a note,
+your proof and the `review-loop` verdict still describe the code. It is a note,
 not part of the gate.
 
 ```sh
@@ -148,7 +148,7 @@ each rebase, before the merge.
   the target branch changing a function you call.
 - **Different id:** a conflict fix or a new commit changed the patch. Diff
   the old head against the new one, prove what changed again, and run one
-  more `sol-loop` round if behavior code changed.
+  more `review-loop` round if behavior code changed.
 
 `--no-ext-diff` matters: with a diff tool such as `difft` configured, the id
 comes back empty. `--verbatim` matters too: the other modes ignore

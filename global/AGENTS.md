@@ -20,4 +20,4 @@ Agents may comment, reply, and file PRs/MRs on my behalf, including on repos tha
 
 # Advisor (Claude Code)
 
-Use the advisor only before production, data, infra, or other hard-to-reverse actions, when stuck, or before delivering an important audit or report that Sol won't review. Skip it for routine work, code Sol will review, and when the main model is Fable. This overrides the advisor tool's default call schedule.
+Use the advisor only before production, data, infra, or other hard-to-reverse actions, when stuck, or before delivering an important audit or report that `review-loop` won't cover. Skip it for routine work, code `review-loop` will cover, and when the main model is Fable. This overrides the advisor tool's default call schedule.

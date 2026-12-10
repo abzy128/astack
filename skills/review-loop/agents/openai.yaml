@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Loop"
+  short_description: "Review a change with another model until both agents agree"
+  default_prompt: "Use $review-loop to review this change."

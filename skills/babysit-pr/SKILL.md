@@ -48,7 +48,7 @@ the required checks pass, someone comments or reviews, or the branch
 conflicts.
 
 - **Only the thread that owns the PR watches it.** A delegated child task (a
-  reviewer, a Sol round, any `delegate_task` child) never calls
+  reviewer, a `review-loop` round, any `delegate_task` child) never calls
   `watch_pull_request`.
 - **A wake is news, not a merge decision.** Check the merge gate yourself.
 - **Unwatch when you hand off.** When you stop (ready, blocked, or asking the

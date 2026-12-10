@@ -1,4 +1,0 @@
-interface:
-  display_name: "Sol Loop"
-  short_description: "Review a change with GPT Sol until both agents agree"
-  default_prompt: "Use $sol-loop to review this change."
