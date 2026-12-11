@@ -161,7 +161,11 @@ def shell_errors():
                 continue
             content = (o.get("message") or {}).get("content")
             for b in content if isinstance(content, list) else []:
-                if b.get("type") == "tool_use" and b.get("name") == "Bash" and b["id"] not in seen:
+                if b.get("type") == "server_tool_use" and b.get("name") == "advisor" and b["id"] not in seen \
+                        and o.get("timestamp", "") >= since:
+                    seen.add(b["id"])
+                    weeks[datetime.date.fromisoformat(o["timestamp"][:10]).strftime("%G-W%V")]["advisor"] += 1
+                elif b.get("type") == "tool_use" and b.get("name") == "Bash" and b["id"] not in seen:
                     seen.add(b["id"])  # resumed sessions repeat old calls
                     ts = o.get("timestamp", "")
                     if ts and ts >= since:
@@ -177,15 +181,17 @@ def shell_errors():
     return weeks
 
 
-print("\n== Claude Code shell errors per week (one kind per call)")
+print("\n== Claude Code shell errors and advisor calls per week (one error kind per call)")
 for week, c in sorted(shell_errors().items()):
     print(week, f"calls {c['calls']}", " ".join(f"{k} {c[k]}" for k, _ in SHELL_ERRORS),
-          f"| glob rate {c['glob'] / c['calls']:.1%}")
+          f"| glob rate {c['glob'] / max(1, c['calls']):.1%} | advisor {c['advisor']}")
 db = f"{HOME}/.t3/userdata/statev2.sqlite"
 if os.path.exists(db):
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    print("\n== T3 threads per week (claude, codex, other)")
-    for row in con.execute("select strftime('%Y-W%W',created_at) w, sum(default_provider='claudeAgent'), "
-                           "sum(default_provider='codex'), sum(default_provider not in ('claudeAgent','codex')) "
-                           "from orchestration_v2_projection_threads where created_at >= ? group by w order by w", (since,)):
-        print(*row)
+    print("\n== T3 threads per ISO week, by provider")
+    T = collections.defaultdict(C)
+    for created, provider in con.execute("select created_at, default_provider from "
+                                         "orchestration_v2_projection_threads where created_at >= ?", (since,)):
+        T[datetime.date.fromisoformat(created[:10]).strftime("%G-W%V")][provider] += 1
+    for week, c in sorted(T.items()):
+        print(week, dict(c.most_common()))

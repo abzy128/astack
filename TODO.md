@@ -17,9 +17,15 @@ Loose ends that aren't skills yet. Findings behind them are in `docs/usage/`.
   After the servers and desktop run 0.1.13 for a few days, run
   `scripts/claude-usage --since <upgrade date>` and look at the wait-tools
   table. Still broken: report upstream to T3 Code with a sample result.
+  Dec 11: no `t3_thread_wait` calls since Nov 26, so still unknown.
 - [x] **Stop shell polling in skills.** Tightened `babysit-pr` (clear
   `Monitor` vs `t3_background_wait` precedence, read finished tasks instead of
   waiting again, timer tool instead of `sleep` on rate limits), reinforced
   no-polling in `full-send`, and persisted `mr-wait`'s `NO_PIPELINE_GRACE`
-  across restarts. Recheck `claude-usage` after a week to confirm polling
-  drops.
+  across restarts. Rechecked Dec 11: forge polling is nearly gone.
+- [ ] **Wait on remote jobs in the background.** Since Dec 2, most `sleep`
+  and `until` polls are fair-infra loops waiting on Spark jobs over `ssh`,
+  46 of 63 in the foreground. Tell agents (fair-infra's `AGENTS.md`, or a
+  knowledge skill) to run such a loop as a background command and wait with
+  `t3_background_wait`. Waiting on finished tasks also still fails (15 of
+  247 `t3_background_wait` calls). See `docs/usage/2026-12-11-claude-code.md`.
