@@ -33,12 +33,14 @@ take effect.
       "command(gh run)",
       "command(gh label)",
       "command(gh repo view)",
+      "command(gh api)",
 
       "command(glab mr)",
       "command(glab issue)",
       "command(glab ci)",
       "command(glab label)",
       "command(glab repo view)",
+      "command(glab api)",
 
       "command(git status)",
       "command(git diff)",
@@ -64,8 +66,12 @@ take effect.
     "ask": [
       "command(gh issue delete)",
       "command(gh pr close)",
+      "command(gh api --method DELETE)",
+      "command(gh api -X DELETE)",
       "command(glab issue delete)",
       "command(glab mr close)",
+      "command(glab api --method DELETE)",
+      "command(glab api -X DELETE)",
       "command(git push --force)",
       "command(git push -f)",
       "command(git push --force-with-lease)",
@@ -77,6 +83,29 @@ take effect.
 }
 ```
 
+## T3 Code (`antigravity-acp`)
+
+T3 Code runs Antigravity through `antigravity-acp` with its own App Data
+Directory, so `~/.gemini/antigravity-cli/settings.json` does not apply to
+T3 Code threads. Its active settings file is:
+
+```text
+~/.t3/userdata/providers/antigravity/<provider-hash>/antigravity-acp/settings.json
+```
+
+Antigravity's self-protection boundary blocks agents from reading or editing
+that file. Copy or merge the `permissions` block from your own shell (pick the
+active provider directory if more than one exists), then restart the T3 Code
+provider or server:
+
+```sh
+acp="$HOME/.t3/userdata/providers/antigravity/<provider-hash>/antigravity-acp/settings.json"
+tmp=$(mktemp)
+base='{}'; [ -s "$acp" ] && base=$(cat "$acp")
+jq --argjson base "$base" '$base * {permissions: .permissions}' \
+  ~/.gemini/antigravity-cli/settings.json > "$tmp" && mv "$tmp" "$acp"
+```
+
 ## Notes
 
 - Precedence is `Deny > Ask > Allow`, so `ask` entries override broader `allow`
@@ -86,4 +115,10 @@ take effect.
   errors.
 - Keep secrets out of `~/.config/git` when allowing it read-only.
 - `command(...)` matches token prefixes: `cd <repo> && git push` matches
-  `command(git push)`, while `git -C <repo> push` does not.
+  `command(git push)`, while `git -C <repo> push` does not. For the same
+  reason, `command(glab api --method DELETE)` only catches calls where
+  `--method DELETE` comes right after `glab api`.
+- Antigravity runs commands in a PTY without `shell/env.sh`, so `glab` may
+  hang in a pager (`WARNING: terminal is not fully functional`) unless
+  `PAGER=cat` or `NO_PAGER=1` is set in your shell environment, or output is
+  piped to `cat`.
