@@ -19,7 +19,10 @@ repos don't need one. Read the layout, labels, and forge commands in
    with `t3_thread_organize`. Never start the title with `#<n>`: `dispatch`
    and `triage` count those threads as items in flight.
 2. Find the previous meta thread: `t3_thread_list` with `titleContains:
-   "meta:"`. Unpin and settle it. If its last turn wasn't a `handoff`, note
+   "meta:"`. Unpin and settle it. If this thread has no group and the
+   previous one does, join that group with `t3_thread_group` using its
+   exact `id`, `name`, and `icon` (when set): threads launched from here
+   inherit it. If the previous thread's last turn wasn't a `handoff`, note
    its `link` so the user can flush any unsaved decisions if needed, but do
    not block starting this thread.
 3. Orient from sources, not from the old thread: the last comment on the
@@ -27,7 +30,7 @@ repos don't need one. Read the layout, labels, and forge commands in
    in `Handoffs` if one exists. Report it in a few lines. This is not a
    triage.
 
-Outside T3 Code, skip the rename and pin, and say so.
+Outside T3 Code, skip the rename, pin, and group, and say so.
 
 ## Check sources, not memory
 
