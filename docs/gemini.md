@@ -85,25 +85,26 @@ take effect.
 
 ## T3 Code (`antigravity-acp`)
 
-T3 Code runs Antigravity through `antigravity-acp` with its own App Data
-Directory, so `~/.gemini/antigravity-cli/settings.json` does not apply to
-T3 Code threads. Its active settings file is:
+T3 Code runs Antigravity through `antigravity-acp` with its own provider
+directory, so `~/.gemini/antigravity-cli/settings.json` does not apply to
+T3 Code threads. T3 Code also overwrites `antigravity-acp/settings.json` on
+startup. Put persistent rules in the provider's Shared scope instead, under
+`userSettings.globalPermissionGrants`:
 
 ```text
-~/.t3/userdata/providers/antigravity/<provider-hash>/antigravity-acp/settings.json
+~/.t3/userdata/providers/antigravity/<provider-hash>/config/config.json
 ```
 
-Antigravity's self-protection boundary blocks agents from reading or editing
-that file. Copy or merge the `permissions` block from your own shell (pick the
-active provider directory if more than one exists), then restart the T3 Code
-provider or server:
+Merge the `permissions` block from `~/.gemini/antigravity-cli/settings.json`
+into that file (pick the active provider directory if more than one exists),
+then restart T3 Code:
 
 ```sh
-acp="$HOME/.t3/userdata/providers/antigravity/<provider-hash>/antigravity-acp/settings.json"
+cfg="$HOME/.t3/userdata/providers/antigravity/<provider-hash>/config/config.json"
 tmp=$(mktemp)
-base='{}'; [ -s "$acp" ] && base=$(cat "$acp")
-jq --argjson base "$base" '$base * {permissions: .permissions}' \
-  ~/.gemini/antigravity-cli/settings.json > "$tmp" && mv "$tmp" "$acp"
+base='{}'; [ -s "$cfg" ] && base=$(cat "$cfg")
+jq --argjson base "$base" '$base * {userSettings: (($base.userSettings // {}) * {globalPermissionGrants: .permissions})}' \
+  ~/.gemini/antigravity-cli/settings.json > "$tmp" && mv "$tmp" "$cfg"
 ```
 
 ## Notes
