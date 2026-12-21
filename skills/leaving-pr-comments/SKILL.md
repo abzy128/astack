@@ -19,7 +19,7 @@ both render it:
 Actual comment starts here.
 ```
 
-For example `🤖 **Claude Opus 5.5 in Claude Code, on behalf of @abzy128**`.
+For example `🤖 **Claude Opus <version> in Claude Code, on behalf of @abzy128**`.
 
 - Use the verified public name of the model that wrote the comment and the
   harness it runs in (Claude Code, Codex, Antigravity, ...). T3 Code is the
