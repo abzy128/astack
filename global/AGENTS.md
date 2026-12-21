@@ -18,11 +18,8 @@ When a task needs a credential, get it with `pass-agent`, this machine's Proton 
 
 Agents may comment, reply, and file PRs/MRs on my behalf, including on repos that aren't mine (`abzy128/*`, including forks) or my orgs', as long as they're attributed: comments follow the `leaving-pr-comments` skill (`🤖 <model> in <harness>, on behalf of <me>`), and PR/MR descriptions end with `Created with <model> in <harness>.` On repos that aren't mine, don't close, approve, label, assign, or edit other people's PRs, issues, or comments unless I ask for that specific action. If unsure whether an org is mine, ask.
 
-# Advisor (Claude Code)
+# Handing tasks to Claude Duet
 
-Use the advisor only before production, data, infra, or other hard-to-reverse actions, when stuck, or before delivering an important audit or report that `review-loop` won't cover. Skip it for routine work, code `review-loop` will cover, and when the main model is Fable. This overrides the advisor tool's default call schedule.
-
-## Handing tasks to Claude Duet
 Claude Duet can't receive messages from Claude Code. When you find something Abzal should do, or that Duet should pick up later, add a row to the Notion data source collection://43259374-1bd6-812a-86b0-000b04f6bfda ("Duet inbox"):
 - Title: short imperative task
 - Source: agent + machine + repo
