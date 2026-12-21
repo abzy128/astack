@@ -63,6 +63,23 @@ summary.
   user, give its `link` and let the user go there.
 - No schedules. The user types here when they want something.
 
+## Spin-off threads
+
+For deep research, RFCs, specs, or ADRs that would bloat this thread, open a
+separate thread with `t3_thread_launch` when asked (or suggest it).
+
+- **Title:** plain topic title (no prefix required). Never start with `#<n>`
+  or include `meta:`, which `triage`, `dispatch`, and `meta-thread` match on.
+- **Model:** inherit by default. When asked for a more capable or
+  higher-reasoning model, check `orchestrator_capabilities` and step up in
+  model tier or reasoning effort within the same model family unless the user
+  names another.
+- **Workspace:** prefer a worktree when the thread will commit files to git
+  (RFCs, ADRs); project root is fine otherwise.
+- **Ownership:** the new thread writes its own RFCs, ADRs, and issues to git
+  and the forge directly (and may `dispatch` from there) instead of returning
+  text for this thread to write.
+
 ## Reset
 
 Reset the meta thread when it starts drifting. If decisions, debt, or open
