@@ -69,9 +69,10 @@ attachments, for secrets and private details.
     `glab api --method POST projects/:id/merge_requests/<n>/notes -F body=@<file>`.
   - New inline comment on a diff line: read `diff_refs` (`base_sha`,
     `start_sha`, `head_sha`) from `glab api projects/:id/merge_requests/<n>`,
-    then:
-    `glab api --method POST projects/:id/merge_requests/<n>/discussions -F body=@<file> -f position[position_type]=text -f position[base_sha]=<base> -f position[start_sha]=<start> -f position[head_sha]=<head> -f position[new_path]=<path> -F position[new_line]=<line>`
-    (use `old_path` and `old_line` for a deleted line).
+    then pass `position` as a JSON object (`glab api` rejects bracketed field
+    names like `position[...]` in JSON bodies):
+    `glab api --method POST projects/:id/merge_requests/<n>/discussions -F body=@<file> -F 'position={"position_type":"text","base_sha":"<base>","start_sha":"<start>","head_sha":"<head>","new_path":"<path>","new_line":<line>}'`
+    (use `"old_path"` and `"old_line"` for a deleted line).
   - Reply in a thread:
     `glab api --method POST projects/:id/merge_requests/<n>/discussions/<discussion_id>/notes -F body=@<file>`.
   - Resolve a thread:
