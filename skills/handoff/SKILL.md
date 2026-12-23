@@ -49,7 +49,8 @@ open questions. Anything another person or their agent needs belongs in an
 issue or ADR, not here: they can't see this folder.
 
 If the sandbox blocks the write, don't fall back to the repo. Put the note's
-text in your report and name the folder it belongs in.
+text in your report and name the folder it belongs in. In Codex, the fix
+is the writable root in astack's `docs/codex.md`; tell the user.
 
 To continue on another machine, copy the note to the same folder there with
 `scp` when the machine is reachable over SSH. Otherwise give the user the path

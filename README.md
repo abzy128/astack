@@ -176,15 +176,6 @@ ZDOTDIR = "/Users/abzy/.config/agent-shell/codex"
 To undo it, remove those three settings and start new sessions. Only the Mac
 needs this; T3 Code on my Linux hosts already uses bash.
 
-`handoff` keeps its notes outside every repo, in
-`~/.local/state/agent-handoffs/`. Codex's workspace sandbox can't write there
-until `~/.codex/config.toml` allows it:
-
-```toml
-[sandbox_workspace_write]
-writable_roots = ["/Users/abzy/.local/state/agent-handoffs"]
-```
-
 Don't put secrets in `env.sh`: every agent command would get them. Pass a
 secret only to the command that needs it. `scripts/test-agent-shell` checks
 the setup, and `scripts/claude-usage` counts shell errors per week in Claude
@@ -199,6 +190,7 @@ To update everything, including third-party skills from `npx skills`:
 Per-harness machine setup notes live in `docs/`:
 
 - [Antigravity CLI (`agy`)](docs/gemini.md) — macOS + Nix sandbox and git/forge permissions.
+- [Codex](docs/codex.md) — the writable root `handoff` needs on every machine, and the agent shell setting.
 
 ## Requirements
 
