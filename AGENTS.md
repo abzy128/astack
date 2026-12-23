@@ -10,6 +10,8 @@ https://github.com/t3dotgg/tstack). See `README.md` for what each skill does.
 - `skills/babysit-pr/scripts/`: `pr-wait` (GitHub, copied from tstack as-is),
   `mr-wait` (GitLab), `deploy-wait` (after merge, both forges). Python 3
   stdlib only.
+- `skills/handoff/scripts/handoff-dir`: prints the machine-local folder for a
+  repo's handoff notes. `handoff` writes there and `meta-thread` reads it.
 - `scripts/lint-skills`: checks every skill (front matter, `openai.yaml`,
   links, scripts, README). CI runs it, `scripts/test-agent-shell`, and
   shellcheck on every PR (`.github/workflows/lint.yml`).

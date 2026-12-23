@@ -19,14 +19,14 @@ Read the project's `AGENTS.md` or `CLAUDE.md` for these lines:
 ```
 ADRs: docs/adr/
 RFCs: docs/rfcs/
-Handoffs: docs/handoffs/
 Legacy: <path or repo of the system being replaced>
 Max parallel: 5
 ```
 
 Missing lines use the defaults above. `Legacy` exists only in projects that
-replace an older system. `RFCs` and `Handoffs` may point outside the repo,
-for example at a team docs repo. If the labels below don't exist, run
+replace an older system. `RFCs` may point outside the repo, for example at a
+team docs repo. Handoff notes have no line: they never live in the repo, and
+`handoff` says where they go. If the labels below don't exist, run
 `backlog-setup` first.
 
 `triage`, `dispatch`, `implement`, `review-pr`, `adr`, `rfc`, `handoff`, and
