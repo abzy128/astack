@@ -119,7 +119,12 @@ jq --argjson base "$base" '$base * {userSettings: (($base.userSettings // {}) * 
   `command(git push)`, while `git -C <repo> push` does not. For the same
   reason, `command(glab api --method DELETE)` only catches calls where
   `--method DELETE` comes right after `glab api`.
-- Antigravity runs commands in a PTY without `shell/env.sh`, so `glab` may
-  hang in a pager (`WARNING: terminal is not fully functional`) unless
-  `PAGER=cat` or `NO_PAGER=1` is set in your shell environment, or output is
-  piped to `cat`.
+- Antigravity checks every command in a pipeline (`cmd1 | cmd2`) against
+  `allow`. Piping an allowlisted write like `glab api --method POST ... | cat`
+  without `command(cat)` in `allow` falls back to `auto` mode and prompts on
+  every call.
+- Antigravity runs commands in a `TERM=dumb` PTY without `shell/env.sh`, so an
+  inherited `PAGER=less -R` makes `glab` hang (`WARNING: terminal is not fully
+  functional`). Set `glab config set --global glab_pager cat` (not `""`, which
+  falls back to `PAGER` / `less`) so `glab` prints directly without needing
+  `| cat`.
