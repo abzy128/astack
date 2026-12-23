@@ -41,9 +41,10 @@ different meaning, report it and ask.
 ## 2. Layout lines
 
 Add the layout lines from `spec` that are missing in `AGENTS.md`, with the
-real paths for this project. Ask the user where RFCs and handoffs live if the
-project keeps docs outside the repo. Remove the old `Backlog:` and `Parity:`
-lines; issues replace both. These edits go in the MR from step 6.
+real paths for this project. Ask the user where RFCs live if the project
+keeps docs outside the repo. Remove the old `Backlog:`, `Parity:`, and
+`Handoffs:` lines; issues replace the first two, and handoff notes no longer
+live in the repo (see `handoff`). These edits go in the MR from step 6.
 
 ## 3. Triage log
 

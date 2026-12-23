@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""handoff-dir: print where this repo's handoff notes live on this machine.
+
+Notes stay out of the repo: other people work there, and a note describes one
+machine's worktrees and unpushed branches. The folder is keyed by the `origin`
+remote, so every worktree and clone of a repo on this machine shares it:
+
+  ${XDG_STATE_HOME:-~/.local/state}/agent-handoffs/<host>/<owner>/<repo>
+
+A repo with no `origin` uses `local/<name of the main checkout>`.
+
+Usage:
+  handoff-dir            print the folder (it may not exist yet)
+  handoff-dir --latest   print the newest note in it; exit 1 if there is none
+
+Run it from anywhere inside the repo. Stdlib only.
+"""
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def repo_key():
+    """`<host>/<path>` from the origin URL, or `local/<main checkout name>`."""
+    url = git("remote", "get-url", "origin")
+    m = (re.match(r"^[a-z][a-z0-9+.-]*://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+)$", url)
+         or re.match(r"^(?:[^@/]+@)?([^/:]+):(.+)$", url))
+    if m:
+        host, path = m.group(1).lower(), m.group(2)
+        path = re.sub(r"\.git$", "", path.strip("/"))
+        parts = [p for p in path.split("/") if p not in ("", ".", "..")]
+        if parts:
+            return "/".join([host, *parts])
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not common:
+        sys.exit("handoff-dir: not inside a git repository")
+    common = pathlib.Path(common)
+    name = common.parent.name if common.name == ".git" else re.sub(r"\.git$", "", common.name)
+    return f"local/{name}"
+
+
+def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--latest"]):
+        sys.exit(__doc__.strip())
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    folder = pathlib.Path(state) / "agent-handoffs" / repo_key()
+    if not args:
+        print(folder)
+        return
+    notes = sorted(folder.glob("*.md")) if folder.is_dir() else []
+    if not notes:
+        sys.exit(1)
+    print(notes[-1])
+
+
+if __name__ == "__main__":
+    main()

@@ -52,7 +52,7 @@ labels only, so it works on GitLab Free.
 | `implement` | "implement #31" | Takes one issue to an MR with `Closes #31`, inside its spec, then runs `nihil-obstat`. |
 | `review-pr` | "review !42" | Independent review against the issue, ADRs, and legacy parity, by a different model (the one `review-loop` names). In T3 Code it starts a reviewer thread. |
 | `adr` | "adr" | Records or supersedes an architecture decision, with enforcement when possible. |
-| `handoff` | "handoff" | Flushes unsaved decisions, debt, and open questions from a session into ADRs and issues. |
+| `handoff` | "handoff" | Flushes unsaved decisions, debt, and open questions from a session into ADRs and issues. Its optional note stays on the machine, under `~/.local/state/agent-handoffs/`, never in the repo. |
 
 The loop:
 
@@ -175,6 +175,15 @@ ZDOTDIR = "/Users/abzy/.config/agent-shell/codex"
 
 To undo it, remove those three settings and start new sessions. Only the Mac
 needs this; T3 Code on my Linux hosts already uses bash.
+
+`handoff` keeps its notes outside every repo, in
+`~/.local/state/agent-handoffs/`. Codex's workspace sandbox can't write there
+until `~/.codex/config.toml` allows it:
+
+```toml
+[sandbox_workspace_write]
+writable_roots = ["/Users/abzy/.local/state/agent-handoffs"]
+```
 
 Don't put secrets in `env.sh`: every agent command would get them. Pass a
 secret only to the command that needs it. `scripts/test-agent-shell` checks

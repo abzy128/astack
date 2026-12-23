@@ -25,10 +25,17 @@ repos don't need one. Read the layout, labels, and forge commands in
    inherit it. If the previous thread's last turn wasn't a `handoff`, note
    its `link` so the user can flush any unsaved decisions if needed, but do
    not block starting this thread.
-3. Orient from sources, not from the old thread: the last comment on the
-   triage log, open item MRs, unsettled `#<n>` threads, and the latest note
-   in `Handoffs` if one exists. Report it in a few lines. This is not a
-   triage.
+3. Read the latest handoff note. Run the `handoff` skill's
+   `scripts/handoff-dir --latest` by absolute path from inside the repo. It
+   prints the newest note for this repo on this machine, or exits 1 when
+   there is none. If the previous thread's last turn names a note path, read
+   that one too. Notes live outside the repo, so nothing else will show them
+   to you.
+4. Orient from sources, not from the old thread: the last comment on the
+   triage log, open item MRs, and unsettled `#<n>` threads. The note is a
+   pointer, so check what it claims like any other memory. Report it in a
+   few lines, with the note's path or "no handoff note found". This is not
+   a triage.
 
 Outside T3 Code, skip the rename, pin, and group, and say so.
 

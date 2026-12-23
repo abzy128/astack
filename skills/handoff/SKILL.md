@@ -34,16 +34,32 @@ If everything is already persisted, say so and stop.
 
 ## Optional note
 
-Write `<handoffs>/<YYYY-MM-DD>-<topic>.md` only when the user asks for a
-handoff note, or when there is in-flight work or an open question with no
-issue or ADR to hold it. Keep it a one-page index: links to what was created,
-in-flight branches/MRs/worktrees (without committing or stashing them), and
-homeless open questions.
+Write a note only when the user asks for one, or when there is in-flight work
+or an open question with no issue or ADR to hold it.
+
+The note never goes in the repo. Other people work there, and the note
+describes this machine's worktrees and unpushed branches. Run this skill's
+`scripts/handoff-dir` by absolute path from inside the repo. It prints the
+repo's folder under `~/.local/state/agent-handoffs/`, shared by every worktree.
+`mkdir -p` it and write `<YYYY-MM-DD>-<topic>.md` there.
+
+Keep it a one-page index: links to what was created, in-flight
+branches/MRs/worktrees (without committing or stashing them), and homeless
+open questions. Anything another person or their agent needs belongs in an
+issue or ADR, not here: they can't see this folder.
+
+If the sandbox blocks the write, don't fall back to the repo. Put the note's
+text in your report and name the folder it belongs in.
+
+To continue on another machine, copy the note to the same folder there with
+`scp` when the machine is reachable over SSH. Otherwise give the user the path
+and ask them to pass the file.
 
 ## Ship
 
-If you wrote ADRs or a note inside the repo, file one MR with `file-pr`. If
-`Handoffs` points outside the repo, commit the note there by that repo's rules
-instead. If you only created or updated forge issues, no MR is needed.
+If you wrote ADRs, file one MR with `file-pr`. Never commit the note. If you
+only created or updated forge issues, no MR is needed.
 
 Report what you persisted (with links) and what to run next, usually `triage`.
+If you wrote a note, end the report with its absolute path: the next meta
+thread reads this turn.
